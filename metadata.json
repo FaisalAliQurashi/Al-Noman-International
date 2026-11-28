@@ -1,0 +1,6 @@
+{
+  "name": "FlyWings Agent",
+  "description": "Official B2B travel portal and flight booking platform for Fly Wings Intl & All OK Travel, offering group air tickets, Umrah packages, and visa medical services.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,347 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdminEmail() {
+      return isVerifiedUser()
+        && request.auth.token.email is string
+        && (
+          request.auth.token.email.lower() == 'alifaisalqurashi@gmail.com' ||
+          request.auth.token.email.lower() == 'faisalali87654321@gmail.com'
+        );
+    }
+
+    function isAdmin() {
+      return isAdminEmail() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidFlight(data) {
+      return data.keys().hasAll([
+          'sector', 'airline', 'airlineCode', 'flightNumber',
+          'originCity', 'originCode', 'destinationCity', 'destinationCode',
+          'tripType', 'departureDate', 'departureTime', 'arrivalTime',
+          'baggage', 'seatsAvailable', 'farePkr', 'isActive',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'sector', 'airline', 'airlineCode', 'flightNumber',
+          'originCity', 'originCode', 'destinationCity', 'destinationCode',
+          'tripType', 'departureDate', 'departureTime', 'arrivalTime',
+          'baggage', 'seatsAvailable', 'farePkr', 'isActive',
+          'createdAt', 'updatedAt'
+        ])
+        && data.sector in ['ksa', 'uae', 'gulf', 'uk']
+        && data.airline is string && data.airline.size() >= 2 && data.airline.size() <= 80
+        && data.airlineCode is string && data.airlineCode.size() >= 2 && data.airlineCode.size() <= 10
+        && data.flightNumber is string && data.flightNumber.size() >= 2 && data.flightNumber.size() <= 20
+        && data.originCity is string && data.originCity.size() >= 2 && data.originCity.size() <= 50
+        && data.originCode is string && data.originCode.size() >= 3 && data.originCode.size() <= 10
+        && data.destinationCity is string && data.destinationCity.size() >= 2 && data.destinationCity.size() <= 50
+        && data.destinationCode is string && data.destinationCode.size() >= 3 && data.destinationCode.size() <= 10
+        && data.tripType in ['oneway', 'return']
+        && data.departureDate is string && data.departureDate.size() >= 4 && data.departureDate.size() <= 40
+        && data.departureTime is string && data.departureTime.size() >= 4 && data.departureTime.size() <= 20
+        && data.arrivalTime is string && data.arrivalTime.size() >= 4 && data.arrivalTime.size() <= 20
+        && data.baggage is string && data.baggage.size() >= 2 && data.baggage.size() <= 60
+        && data.seatsAvailable is number && data.seatsAvailable >= 0 && data.seatsAvailable <= 500
+        && data.farePkr is number && data.farePkr >= 1000 && data.farePkr <= 5000000
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAgent(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'agencyName', 'ownerName',
+          'phone', 'city', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'agencyName', 'ownerName',
+          'phone', 'city', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
+        && data.agencyName is string && data.agencyName.size() >= 2 && data.agencyName.size() <= 120
+        && data.ownerName is string && data.ownerName.size() >= 2 && data.ownerName.size() <= 100
+        && data.phone is string && data.phone.size() >= 9 && data.phone.size() <= 30 && data.phone.matches('^[+\\d\\s-]{9,30}$')
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 60
+        && data.status in ['pending', 'approved', 'suspended']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll([
+          'userId', 'userEmail', 'customerName', 'phone',
+          'flightId', 'flightNumber', 'route', 'departureDate',
+          'seatsRequested', 'farePkr', 'status', 'pnrCode',
+          'adminNote', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'userEmail', 'customerName', 'phone',
+          'flightId', 'flightNumber', 'route', 'departureDate',
+          'seatsRequested', 'farePkr', 'status', 'pnrCode',
+          'adminNote', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userEmail is string && data.userEmail.size() >= 5 && data.userEmail.size() <= 120
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100
+        && data.phone is string && data.phone.size() >= 9 && data.phone.size() <= 30 && data.phone.matches('^[+\\d\\s-]{9,30}$')
+        && isValidId(data.flightId)
+        && data.flightNumber is string && data.flightNumber.size() >= 2 && data.flightNumber.size() <= 20
+        && data.route is string && data.route.size() >= 3 && data.route.size() <= 100
+        && data.departureDate is string && data.departureDate.size() >= 4 && data.departureDate.size() <= 40
+        && data.seatsRequested is number && data.seatsRequested >= 1 && data.seatsRequested <= 20
+        && data.farePkr is number && data.farePkr >= 1000 && data.farePkr <= 5000000
+        && data.status in ['pending', 'confirmed', 'pnr_issued', 'cancelled']
+        && data.pnrCode is string && data.pnrCode.size() <= 30
+        && data.adminNote is string && data.adminNote.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll([
+          'userId', 'userEmail', 'customerName', 'phone',
+          'serviceType', 'message', 'status', 'adminNote',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId', 'userEmail', 'customerName', 'phone',
+          'serviceType', 'message', 'status', 'adminNote',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.userId)
+        && data.userEmail is string && data.userEmail.size() >= 5 && data.userEmail.size() <= 120
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100
+        && data.phone is string && data.phone.size() >= 9 && data.phone.size() <= 30 && data.phone.matches('^[+\\d\\s-]{9,30}$')
+        && data.serviceType is string && data.serviceType.size() >= 2 && data.serviceType.size() <= 60
+        && data.message is string && data.message.size() >= 5 && data.message.size() <= 1000
+        && data.status in ['new', 'in_progress', 'resolved']
+        && data.adminNote is string && data.adminNote.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['email', 'role', 'createdAt'])
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
+        && data.role == 'admin'
+        && data.createdAt is timestamp;
+    }
+
+    function isValidUmrahPackage(data) {
+      return data.keys().hasAll([
+          'name', 'duration', 'makkahHotel', 'madinahHotel',
+          'distanceMakkah', 'sharingType', 'includes', 'pricePkr',
+          'isActive', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'duration', 'makkahHotel', 'madinahHotel',
+          'distanceMakkah', 'sharingType', 'includes', 'pricePkr',
+          'isActive', 'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.duration is string && data.duration.size() >= 1 && data.duration.size() <= 80
+        && data.makkahHotel is string && data.makkahHotel.size() >= 2 && data.makkahHotel.size() <= 100
+        && data.madinahHotel is string && data.madinahHotel.size() >= 2 && data.madinahHotel.size() <= 100
+        && data.distanceMakkah is string && data.distanceMakkah.size() <= 100
+        && data.sharingType is string && data.sharingType.size() >= 1 && data.sharingType.size() <= 50
+        && data.includes is string && data.includes.size() <= 250
+        && data.pricePkr is number && data.pricePkr >= 1000 && data.pricePkr <= 10000000
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. Group Flights Catalog (Public Read, Admin Write)
+    match /flights/{flightId} {
+      allow get: if isValidId(flightId);
+      allow list: if true;
+      allow create: if isValidId(flightId)
+        && isAdmin()
+        && isValidFlight(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(flightId)
+        && isAdmin()
+        && isValidFlight(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'sector', 'airline', 'airlineCode', 'flightNumber',
+          'originCity', 'originCode', 'destinationCity', 'destinationCode',
+          'tripType', 'departureDate', 'departureTime', 'arrivalTime',
+          'baggage', 'seatsAvailable', 'farePkr', 'isActive', 'updatedAt'
+        ]);
+      allow delete: if isValidId(flightId) && isAdmin();
+    }
+
+    // 1b. Umrah Packages Catalog (Public Read, Admin Write)
+    match /umrahPackages/{packageId} {
+      allow get: if isValidId(packageId);
+      allow list: if true;
+      allow create: if isValidId(packageId)
+        && isAdmin()
+        && isValidUmrahPackage(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(packageId)
+        && isAdmin()
+        && isValidUmrahPackage(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'duration', 'makkahHotel', 'madinahHotel',
+          'distanceMakkah', 'sharingType', 'includes', 'pricePkr',
+          'isActive', 'updatedAt'
+        ]);
+      allow delete: if isValidId(packageId) && isAdmin();
+    }
+
+    // 2. Partner Agent Profiles (PII Protected)
+    match /agents/{agentUid} {
+      allow get: if isValidId(agentUid) && (isOwner(agentUid) || isAdmin());
+      allow list: if isVerifiedUser() && (existing().uid == request.auth.uid || isAdminEmail());
+      allow create: if isValidId(agentUid)
+        && isVerifiedUser()
+        && isOwner(agentUid)
+        && isValidAgent(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(agentUid)
+        && isVerifiedUser()
+        && isValidAgent(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'agencyName', 'ownerName', 'phone', 'city', 'updatedAt'
+            ])
+          ) ||
+          (
+            isOwner(agentUid) &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'agencyName', 'ownerName', 'phone', 'city', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(agentUid) && isAdmin();
+    }
+
+    // 3. Seat Hold & Flight Bookings (PII & Referential Integrity)
+    match /bookings/{bookingId} {
+      allow get: if isValidId(bookingId) && (isOwner(existing().userId) || isAdmin());
+      allow list: if isVerifiedUser() && (existing().userId == request.auth.uid || isAdminEmail());
+      allow create: if isValidId(bookingId)
+        && isVerifiedUser()
+        && isValidBooking(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().pnrCode == ''
+        && incoming().adminNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/flights/$(incoming().flightId));
+      allow update: if isValidId(bookingId)
+        && isVerifiedUser()
+        && isValidBooking(incoming())
+        && incoming().userId == existing().userId
+        && incoming().userEmail == existing().userEmail
+        && incoming().flightId == existing().flightId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'pnrCode', 'adminNote', 'updatedAt'
+            ])
+          ) ||
+          (
+            isOwner(existing().userId) &&
+            existing().status == 'pending' &&
+            incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(bookingId) && isAdmin();
+    }
+
+    // 4. Travel, Umrah & Visa Inquiries (PII Protected)
+    match /inquiries/{inquiryId} {
+      allow get: if isValidId(inquiryId) && (isOwner(existing().userId) || isAdmin());
+      allow list: if isVerifiedUser() && (existing().userId == request.auth.uid || isAdminEmail());
+      allow create: if isValidId(inquiryId)
+        && isVerifiedUser()
+        && isValidInquiry(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'new'
+        && incoming().adminNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(inquiryId)
+        && isAdmin()
+        && isValidInquiry(incoming())
+        && incoming().userId == existing().userId
+        && incoming().userEmail == existing().userEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'adminNote', 'updatedAt'
+        ]);
+      allow delete: if isValidId(inquiryId) && isAdmin();
+    }
+
+    // 5. Explicit Admin Records
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdminEmail());
+      allow list: if isAdminEmail();
+      allow create: if isValidId(adminUid)
+        && isAdminEmail()
+        && isValidAdminRecord(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(adminUid) && isAdminEmail();
+    }
+  }
+}
