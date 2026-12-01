@@ -1,12 +1,12 @@
 {
-  "projectId": "gen-lang-client-0975238742",
-  "appId": "1:455260175628:web:b7e44519fdad31554add29",
-  "apiKey": "AIzaSyCOxAJ6JvtzN0FV2RF4rG4tTrnzDipy4mk",
-  "authDomain": "gen-lang-client-0975238742.firebaseapp.com",
+  "projectId": "al-noman-international",
+  "appId": "1:562896664628:web:281d46b22c697d6da4f261",
+  "apiKey": "AIzaSyCK_lWAhuv1wthxvosDzv7AHay0h0puXbE",
+  "authDomain": "al-noman-international.firebaseapp.com",
   "firestoreDatabaseId": "ai-studio-flywingsagent-7f4f8b38-7a1b-4b25-b9a7-3f5ee4ea645b",
-  "storageBucket": "gen-lang-client-0975238742.firebasestorage.app",
-  "messagingSenderId": "455260175628",
-  "measurementId": "",
+  "storageBucket": "al-noman-international.firebasestorage.app",
+  "messagingSenderId": "562896664628",
+  "measurementId": "G-25GSBRKVWT",
   "oAuthClientId": "455260175628-nnm1nvniipnckgg5dp544u5hc6qphosi.apps.googleusercontent.com",
   "recaptchaSiteKey": ""
 }
