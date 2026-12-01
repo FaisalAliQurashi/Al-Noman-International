@@ -11,6 +11,7 @@ export const googleProvider = new GoogleAuthProvider();
 export const ADMIN_EMAILS = [
   'alifaisalqurashi@gmail.com',
   'faisalali87654321@gmail.com',
+  'faisal.ali87654321@gmail.com',
 ];
 
 export enum OperationType {
