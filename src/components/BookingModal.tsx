@@ -198,11 +198,36 @@ export const BookingModal: React.FC<BookingModalProps> = ({
               </span>
             </div>
             <p className="text-xs text-slate-600">
-              {selectedFlight.airline} · {selectedFlight.flightNumber} ·{' '}
-              {selectedFlight.stopType === 'indirect' ? 'Indirect' : 'Direct'} ·{' '}
-              {selectedFlight.departureDate} ({selectedFlight.departureTime}–
-              {selectedFlight.arrivalTime}) · {selectedFlight.baggage}
+              {selectedFlight.airline} · {selectedFlight.flightNumber}
+              {selectedFlight.stopType === 'indirect' && selectedFlight.leg2FlightNumber
+                ? ` + ${selectedFlight.leg2FlightNumber}`
+                : ''}{' '}
+              ·{' '}
+              {selectedFlight.stopType === 'indirect'
+                ? `Indirect${selectedFlight.viaCode ? ` (Via ${selectedFlight.viaCode})` : ''}`
+                : 'Direct'}{' '}
+              · {selectedFlight.departureDate} · {selectedFlight.baggage}
             </p>
+            {selectedFlight.stopType === 'indirect' ? (
+              <div className="text-[11px] font-mono-tabular text-slate-700 space-y-0.5 pt-0.5">
+                <div>
+                  Flight 1 ({selectedFlight.flightNumber}): {selectedFlight.originCode}→
+                  {selectedFlight.viaCode || selectedFlight.viaCity || 'VIA'} ·{' '}
+                  {selectedFlight.departureTime}–{selectedFlight.arrivalTime}
+                </div>
+                <div>
+                  Flight 2 ({selectedFlight.leg2FlightNumber || 'Connecting'}):{' '}
+                  {selectedFlight.viaCode || selectedFlight.viaCity || 'VIA'}→
+                  {selectedFlight.destinationCode} ·{' '}
+                  {selectedFlight.leg2DepartureTime || '—'}–
+                  {selectedFlight.leg2ArrivalTime || '—'}
+                </div>
+              </div>
+            ) : (
+              <p className="text-[11px] font-mono-tabular text-slate-600">
+                Flight Time: {selectedFlight.departureTime} – {selectedFlight.arrivalTime}
+              </p>
+            )}
           </div>
 
           {error && (

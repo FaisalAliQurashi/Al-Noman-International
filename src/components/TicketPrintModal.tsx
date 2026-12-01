@@ -109,10 +109,13 @@ async function renderTicketToPngBlob(params: {
   isHold: boolean;
   statusLabel: string;
   passengerRowStatus: string;
+  leg1Summary?: string;
+  leg2Summary?: string;
   passenger: PassengerRow;
 }): Promise<Blob> {
+  const hasTwoLegs = Boolean(params.leg1Summary && params.leg2Summary);
   const width = 1240;
-  const height = 1040;
+  const height = hasTwoLegs ? 1102 : 1040;
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -309,10 +312,11 @@ async function renderTicketToPngBlob(params: {
   y += rowHeight + 28;
 
   // 4. FLIGHT DETAILS
+  const flightBoxHeight = hasTwoLegs ? 192 : 134;
   ctx.fillStyle = '#f1f5f9';
   ctx.fillRect(pad, y, innerW, 40);
   ctx.strokeStyle = '#cbd5e1';
-  ctx.strokeRect(pad, y, innerW, 134);
+  ctx.strokeRect(pad, y, innerW, flightBoxHeight);
   ctx.fillStyle = '#334155';
   ctx.font = 'bold 15px sans-serif';
   ctx.fillText('FLIGHT DETAILS', pad + 18, y + 26);
@@ -342,7 +346,19 @@ async function renderTicketToPngBlob(params: {
     }
   });
 
-  y += 120;
+  if (hasTwoLegs) {
+    ctx.fillStyle = '#fffbeb';
+    ctx.fillRect(pad + 14, y + 92, innerW - 28, 52);
+    ctx.strokeStyle = '#fcd34d';
+    ctx.strokeRect(pad + 14, y + 92, innerW - 28, 52);
+    ctx.fillStyle = '#92400e';
+    ctx.font = 'bold 13px monospace';
+    ctx.fillText(params.leg1Summary || '', pad + 26, y + 114);
+    ctx.fillText(params.leg2Summary || '', pad + 26, y + 135);
+    y += 178;
+  } else {
+    y += 120;
+  }
 
   // 5. AGENT DETAILS
   ctx.fillStyle = '#f8fafc';
@@ -468,11 +484,21 @@ export const TicketPrintModal: React.FC<TicketPrintModalProps> = ({
       a.code.toUpperCase() === airlineCode.toUpperCase() ||
       a.name.trim().toLowerCase() === airlineName.trim().toLowerCase()
   );
+  const isIndirect = matchedFlight?.stopType === 'indirect';
+  const viaLabel = matchedFlight?.viaCode || matchedFlight?.viaCity || 'Transit';
+  const leg1Summary = isIndirect && matchedFlight
+    ? `Flight 1 (${matchedFlight.flightNumber}): ${matchedFlight.originCode} -> ${viaLabel} (${matchedFlight.departureTime} - ${matchedFlight.arrivalTime})`
+    : '';
+  const leg2Summary = isIndirect && matchedFlight
+    ? `Flight 2 (${matchedFlight.leg2FlightNumber || 'Connecting'}): ${viaLabel} -> ${matchedFlight.destinationCode} (${matchedFlight.leg2DepartureTime || '—'} - ${matchedFlight.leg2ArrivalTime || '—'})`
+    : '';
   const timingText = matchedFlight
-    ? `${matchedFlight.departureTime} – ${matchedFlight.arrivalTime}`
+    ? isIndirect
+      ? `${matchedFlight.departureTime} / ${matchedFlight.leg2DepartureTime || '—'}`
+      : `${matchedFlight.departureTime} – ${matchedFlight.arrivalTime}`
     : 'As per airline schedule';
   const baggageText = matchedFlight?.baggage || 'As per group fare rules';
-  const stopLabel = matchedFlight?.stopType === 'indirect' ? 'Indirect' : 'Direct';
+  const stopLabel = isIndirect ? `Indirect (Via ${viaLabel})` : 'Direct';
   const tripLabel = `${
     matchedFlight?.tripType === 'return' ? 'Return Group Ticket' : 'One-Way Group Ticket'
   } · ${stopLabel}`;
@@ -560,6 +586,8 @@ export const TicketPrintModal: React.FC<TicketPrintModalProps> = ({
         isHold,
         statusLabel,
         passengerRowStatus,
+        leg1Summary,
+        leg2Summary,
         passenger: activePassenger,
       });
       const url = URL.createObjectURL(blob);
@@ -610,9 +638,15 @@ export const TicketPrintModal: React.FC<TicketPrintModalProps> = ({
           ? ` (PP: ${activePassenger.passportNo.toUpperCase()})`
           : ''
       }\n` +
-      `Flight: ${airlineName} (${booking.flightNumber})\n` +
-      `Route: ${booking.route}\n` +
-      `Date: ${booking.departureDate} (${timingText})\n` +
+      `Flight: ${airlineName} (${booking.flightNumber}${
+        isIndirect && matchedFlight?.leg2FlightNumber
+          ? ` + ${matchedFlight.leg2FlightNumber}`
+          : ''
+      })\n` +
+      `Route: ${booking.route} (${stopLabel})\n` +
+      `Date: ${booking.departureDate} (${
+        isIndirect ? `${leg1Summary} | ${leg2Summary}` : timingText
+      })\n` +
       `Agent: ${fixedAgencyName}${fixedAgentPhone ? ` · ${fixedAgentPhone}` : ''}${
         fixedAgentAddress ? `\nAddress: ${fixedAgentAddress}` : ''
       }`
@@ -1006,7 +1040,9 @@ export const TicketPrintModal: React.FC<TicketPrintModalProps> = ({
                     {airlineName}
                   </div>
                   <div className="font-mono-tabular font-semibold text-blue-700 mt-0.5">
-                    {booking.flightNumber}
+                    {isIndirect && matchedFlight?.leg2FlightNumber
+                      ? `${booking.flightNumber} + ${matchedFlight.leg2FlightNumber}`
+                      : booking.flightNumber}
                   </div>
                 </div>
 
@@ -1040,6 +1076,13 @@ export const TicketPrintModal: React.FC<TicketPrintModalProps> = ({
                   </div>
                 </div>
               </div>
+
+              {isIndirect && matchedFlight && (
+                <div className="mx-4 mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs font-mono-tabular text-amber-950 space-y-1">
+                  <div>{leg1Summary}</div>
+                  <div>{leg2Summary}</div>
+                </div>
+              )}
             </div>
 
             {/* 5. AGENT DETAILS (Fixed to Logged-In Agent Profile) */}

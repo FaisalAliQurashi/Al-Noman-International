@@ -167,6 +167,11 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
     destinationCode: 'JED',
     tripType: 'oneway',
     stopType: 'direct',
+    viaCity: '',
+    viaCode: '',
+    leg2FlightNumber: '',
+    leg2DepartureTime: '',
+    leg2ArrivalTime: '',
     departureDate: '',
     departureTime: '09:00',
     arrivalTime: '12:30',
@@ -210,6 +215,11 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
         seatsAvailable: number;
         farePkr: number;
         stopType: FlightStopType;
+        viaCity: string;
+        viaCode: string;
+        leg2FlightNumber: string;
+        leg2DepartureTime: string;
+        leg2ArrivalTime: string;
         departureTime: string;
         arrivalTime: string;
       }
@@ -335,17 +345,36 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
       );
       return;
     }
+    if (
+      newFlight.stopType === 'indirect' &&
+      ((newFlight.viaCode || '').trim().length < 3 ||
+        (newFlight.leg2FlightNumber || '').trim().length < 2 ||
+        (newFlight.leg2DepartureTime || '').trim().length < 4 ||
+        (newFlight.leg2ArrivalTime || '').trim().length < 4)
+    ) {
+      setAuthError(
+        'For Indirect flights, please enter Via Airport Code (e.g. DXB), Flight 2 Number, Flight 2 Dep Time, and Flight 2 Arr Time.'
+      );
+      return;
+    }
     try {
       await createFlight(newFlight);
       setShowAddFlight(false);
       setActionNotice(
-        `Added ${newFlight.stopType === 'indirect' ? 'Indirect' : 'Direct'} flight ${newFlight.flightNumber.toUpperCase()} (${newFlight.departureTime}–${newFlight.arrivalTime}) to live database.`
+        newFlight.stopType === 'indirect'
+          ? `Added Indirect 2-flight route ${newFlight.flightNumber.toUpperCase()} (${newFlight.departureTime}–${newFlight.arrivalTime}) + ${(newFlight.leg2FlightNumber || '').toUpperCase()} (${newFlight.leg2DepartureTime}–${newFlight.leg2ArrivalTime}) via ${(newFlight.viaCode || '').toUpperCase()}.`
+          : `Added Direct flight ${newFlight.flightNumber.toUpperCase()} (${newFlight.departureTime}–${newFlight.arrivalTime}) to live database.`
       );
       setNewFlight({
         ...newFlight,
         airline: '',
         airlineCode: '',
         flightNumber: '',
+        viaCity: '',
+        viaCode: '',
+        leg2FlightNumber: '',
+        leg2DepartureTime: '',
+        leg2ArrivalTime: '',
         departureDate: '',
       });
     } catch (err) {
@@ -1191,7 +1220,11 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
 
                       <input
                         type="text"
-                        placeholder="Flight # (e.g. ER-811)"
+                        placeholder={
+                          newFlight.stopType === 'indirect'
+                            ? 'Flight 1 # (e.g. EK-623)'
+                            : 'Flight # (e.g. ER-811)'
+                        }
                         value={newFlight.flightNumber}
                         onChange={(e) =>
                           setNewFlight({
@@ -1255,7 +1288,11 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
 
                       <input
                         type="text"
-                        placeholder="Dep Time (e.g. 09:00)"
+                        placeholder={
+                          newFlight.stopType === 'indirect'
+                            ? 'Flight 1 Dep (e.g. 09:00)'
+                            : 'Dep Time (e.g. 09:00)'
+                        }
                         aria-label="Departure Time"
                         value={newFlight.departureTime}
                         onChange={(e) =>
@@ -1266,7 +1303,11 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
 
                       <input
                         type="text"
-                        placeholder="Arr Time (e.g. 12:30)"
+                        placeholder={
+                          newFlight.stopType === 'indirect'
+                            ? 'Flight 1 Arr (e.g. 11:45)'
+                            : 'Arr Time (e.g. 12:30)'
+                        }
                         aria-label="Arrival Time"
                         value={newFlight.arrivalTime}
                         onChange={(e) =>
@@ -1274,6 +1315,71 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                         }
                         className="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white font-mono-tabular"
                       />
+
+                      {newFlight.stopType === 'indirect' && (
+                        <div className="sm:col-span-4 p-3 bg-amber-50/70 border border-amber-200 rounded-lg grid grid-cols-1 sm:grid-cols-5 gap-2.5">
+                          <div className="sm:col-span-5 text-[11px] font-semibold uppercase tracking-wide text-amber-900">
+                            Connecting Flight 2 (Indirect Leg &amp; Separate Time)
+                          </div>
+                          <input
+                            type="text"
+                            placeholder="Via City (e.g. Dubai)"
+                            value={newFlight.viaCity || ''}
+                            onChange={(e) =>
+                              setNewFlight({ ...newFlight, viaCity: e.target.value })
+                            }
+                            className="px-3 py-2 text-xs border border-amber-300 rounded-lg bg-white"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Via Code (e.g. DXB)"
+                            value={newFlight.viaCode || ''}
+                            onChange={(e) =>
+                              setNewFlight({
+                                ...newFlight,
+                                viaCode: e.target.value.toUpperCase(),
+                              })
+                            }
+                            className="px-3 py-2 text-xs border border-amber-300 rounded-lg bg-white font-mono-tabular uppercase"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Flight 2 # (e.g. EK-803)"
+                            value={newFlight.leg2FlightNumber || ''}
+                            onChange={(e) =>
+                              setNewFlight({
+                                ...newFlight,
+                                leg2FlightNumber: e.target.value.toUpperCase(),
+                              })
+                            }
+                            className="px-3 py-2 text-xs border border-amber-300 rounded-lg bg-white font-mono-tabular uppercase"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Flight 2 Dep (e.g. 14:20)"
+                            value={newFlight.leg2DepartureTime || ''}
+                            onChange={(e) =>
+                              setNewFlight({
+                                ...newFlight,
+                                leg2DepartureTime: e.target.value,
+                              })
+                            }
+                            className="px-3 py-2 text-xs border border-amber-300 rounded-lg bg-white font-mono-tabular"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Flight 2 Arr (e.g. 17:10)"
+                            value={newFlight.leg2ArrivalTime || ''}
+                            onChange={(e) =>
+                              setNewFlight({
+                                ...newFlight,
+                                leg2ArrivalTime: e.target.value,
+                              })
+                            }
+                            className="px-3 py-2 text-xs border border-amber-300 rounded-lg bg-white font-mono-tabular"
+                          />
+                        </div>
+                      )}
 
                       <input
                         type="text"
@@ -1328,9 +1434,15 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                         seatsAvailable: f.seatsAvailable,
                         farePkr: f.farePkr,
                         stopType: f.stopType === 'indirect' ? 'indirect' : 'direct',
+                        viaCity: f.viaCity || '',
+                        viaCode: f.viaCode || '',
+                        leg2FlightNumber: f.leg2FlightNumber || '',
+                        leg2DepartureTime: f.leg2DepartureTime || '',
+                        leg2ArrivalTime: f.leg2ArrivalTime || '',
                         departureTime: f.departureTime,
                         arrivalTime: f.arrivalTime,
                       };
+                      const isIndirect = f.stopType === 'indirect';
                       return (
                         <div
                           key={f.id}
@@ -1346,21 +1458,33 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                               <div>
                                 <div className="font-semibold text-slate-900 flex flex-wrap items-center gap-1.5">
                                   <span>
-                                    {f.originCode} → {f.destinationCode} · {f.flightNumber} ({f.airline})
+                                    {isIndirect && f.viaCode
+                                      ? `${f.originCode} → ${f.viaCode} → ${f.destinationCode}`
+                                      : `${f.originCode} → ${f.destinationCode}`}{' '}
+                                    · {f.flightNumber}
+                                    {isIndirect && f.leg2FlightNumber
+                                      ? ` + ${f.leg2FlightNumber}`
+                                      : ''}{' '}
+                                    ({f.airline})
                                   </span>
                                   <span
                                     className={`px-1.5 py-0.5 text-[10px] font-bold uppercase rounded border ${
-                                      f.stopType === 'indirect'
+                                      isIndirect
                                         ? 'text-amber-800 bg-amber-50 border-amber-200'
                                         : 'text-emerald-800 bg-emerald-50 border-emerald-200'
                                     }`}
                                   >
-                                    {f.stopType === 'indirect' ? 'Indirect' : 'Direct'}
+                                    {isIndirect
+                                      ? `Indirect${f.viaCode ? ` (Via ${f.viaCode})` : ''}`
+                                      : 'Direct'}
                                   </span>
                                 </div>
                                 <div className="text-slate-500 mt-0.5 font-mono-tabular">
-                                  {f.departureDate} · {f.departureTime}–{f.arrivalTime} ·{' '}
-                                  {f.seatsAvailable} seats · PKR{' '}
+                                  {f.departureDate} ·{' '}
+                                  {isIndirect
+                                    ? `1st (${f.flightNumber}): ${f.departureTime}–${f.arrivalTime} | 2nd (${f.leg2FlightNumber || 'Connecting'}): ${f.leg2DepartureTime || '—'}–${f.leg2ArrivalTime || '—'}`
+                                    : `${f.departureTime}–${f.arrivalTime}`}{' '}
+                                  · {f.seatsAvailable} seats · PKR{' '}
                                   {f.farePkr.toLocaleString()}
                                 </div>
                               </div>
@@ -1396,137 +1520,261 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                           </div>
 
                           {isFlightsSeeded && (
-                            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
-                              <label className="inline-flex items-center gap-1 text-slate-600">
-                                <span>Route:</span>
-                                <select
-                                  value={fDraft.stopType}
-                                  onChange={(e) =>
-                                    setFlightDrafts((prev) => ({
-                                      ...prev,
-                                      [f.id]: {
-                                        ...fDraft,
-                                        stopType: e.target.value as FlightStopType,
-                                      },
-                                    }))
-                                  }
-                                  className="px-2 py-1 border border-slate-300 rounded bg-white"
-                                >
-                                  <option value="direct">Direct</option>
-                                  <option value="indirect">Indirect</option>
-                                </select>
-                              </label>
-                              <label className="inline-flex items-center gap-1 text-slate-600">
-                                <span>Dep:</span>
-                                <input
-                                  type="text"
-                                  value={fDraft.departureTime}
-                                  onChange={(e) =>
-                                    setFlightDrafts((prev) => ({
-                                      ...prev,
-                                      [f.id]: {
-                                        ...fDraft,
-                                        departureTime: e.target.value,
-                                      },
-                                    }))
-                                  }
-                                  placeholder="09:00"
-                                  className="w-20 px-2 py-1 border border-slate-300 rounded font-mono-tabular"
-                                />
-                              </label>
-                              <label className="inline-flex items-center gap-1 text-slate-600">
-                                <span>Arr:</span>
-                                <input
-                                  type="text"
-                                  value={fDraft.arrivalTime}
-                                  onChange={(e) =>
-                                    setFlightDrafts((prev) => ({
-                                      ...prev,
-                                      [f.id]: {
-                                        ...fDraft,
-                                        arrivalTime: e.target.value,
-                                      },
-                                    }))
-                                  }
-                                  placeholder="12:30"
-                                  className="w-20 px-2 py-1 border border-slate-300 rounded font-mono-tabular"
-                                />
-                              </label>
-                              <label className="inline-flex items-center gap-1 text-slate-600">
-                                <span>Seats:</span>
-                                <input
-                                  type="number"
-                                  min={0}
-                                  max={500}
-                                  value={fDraft.seatsAvailable}
-                                  onChange={(e) =>
-                                    setFlightDrafts((prev) => ({
-                                      ...prev,
-                                      [f.id]: {
-                                        ...fDraft,
-                                        seatsAvailable: Number(e.target.value),
-                                      },
-                                    }))
-                                  }
-                                  className="w-16 px-2 py-1 border border-slate-300 rounded font-mono-tabular"
-                                />
-                              </label>
-                              <label className="inline-flex items-center gap-1 text-slate-600">
-                                <span>PKR:</span>
-                                <input
-                                  type="number"
-                                  min={1000}
-                                  max={5000000}
-                                  value={fDraft.farePkr}
-                                  onChange={(e) =>
-                                    setFlightDrafts((prev) => ({
-                                      ...prev,
-                                      [f.id]: {
-                                        ...fDraft,
-                                        farePkr: Number(e.target.value),
-                                      },
-                                    }))
-                                  }
-                                  className="w-24 px-2 py-1 border border-slate-300 rounded font-mono-tabular"
-                                />
-                              </label>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setAuthError('');
-                                  if (
-                                    fDraft.departureTime.trim().length < 4 ||
-                                    fDraft.arrivalTime.trim().length < 4
-                                  ) {
-                                    setAuthError(
-                                      `Enter valid departure and arrival flight times (e.g. 09:00) for ${f.flightNumber}.`
-                                    );
-                                    return;
-                                  }
-                                  void updateFlightInventory(f.id, {
-                                    seatsAvailable: fDraft.seatsAvailable,
-                                    farePkr: fDraft.farePkr,
-                                    stopType: fDraft.stopType,
-                                    departureTime: fDraft.departureTime,
-                                    arrivalTime: fDraft.arrivalTime,
-                                  })
-                                    .then(() =>
-                                      setActionNotice(
-                                        `Updated ${f.flightNumber} (${fDraft.stopType === 'indirect' ? 'Indirect' : 'Direct'}, ${fDraft.departureTime}–${fDraft.arrivalTime}).`
-                                      )
-                                    )
-                                    .catch((err) =>
+                            <div className="space-y-2 pt-2 border-t border-slate-100">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <label className="inline-flex items-center gap-1 text-slate-600">
+                                  <span>Route:</span>
+                                  <select
+                                    value={fDraft.stopType}
+                                    onChange={(e) =>
+                                      setFlightDrafts((prev) => ({
+                                        ...prev,
+                                        [f.id]: {
+                                          ...fDraft,
+                                          stopType: e.target.value as FlightStopType,
+                                        },
+                                      }))
+                                    }
+                                    className="px-2 py-1 border border-slate-300 rounded bg-white"
+                                  >
+                                    <option value="direct">Direct</option>
+                                    <option value="indirect">Indirect</option>
+                                  </select>
+                                </label>
+                                <label className="inline-flex items-center gap-1 text-slate-600">
+                                  <span>
+                                    {fDraft.stopType === 'indirect' ? 'F1 Dep:' : 'Dep:'}
+                                  </span>
+                                  <input
+                                    type="text"
+                                    value={fDraft.departureTime}
+                                    onChange={(e) =>
+                                      setFlightDrafts((prev) => ({
+                                        ...prev,
+                                        [f.id]: {
+                                          ...fDraft,
+                                          departureTime: e.target.value,
+                                        },
+                                      }))
+                                    }
+                                    placeholder="09:00"
+                                    className="w-20 px-2 py-1 border border-slate-300 rounded font-mono-tabular"
+                                  />
+                                </label>
+                                <label className="inline-flex items-center gap-1 text-slate-600">
+                                  <span>
+                                    {fDraft.stopType === 'indirect' ? 'F1 Arr:' : 'Arr:'}
+                                  </span>
+                                  <input
+                                    type="text"
+                                    value={fDraft.arrivalTime}
+                                    onChange={(e) =>
+                                      setFlightDrafts((prev) => ({
+                                        ...prev,
+                                        [f.id]: {
+                                          ...fDraft,
+                                          arrivalTime: e.target.value,
+                                        },
+                                      }))
+                                    }
+                                    placeholder="12:30"
+                                    className="w-20 px-2 py-1 border border-slate-300 rounded font-mono-tabular"
+                                  />
+                                </label>
+                                <label className="inline-flex items-center gap-1 text-slate-600">
+                                  <span>Seats:</span>
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    max={500}
+                                    value={fDraft.seatsAvailable}
+                                    onChange={(e) =>
+                                      setFlightDrafts((prev) => ({
+                                        ...prev,
+                                        [f.id]: {
+                                          ...fDraft,
+                                          seatsAvailable: Number(e.target.value),
+                                        },
+                                      }))
+                                    }
+                                    className="w-16 px-2 py-1 border border-slate-300 rounded font-mono-tabular"
+                                  />
+                                </label>
+                                <label className="inline-flex items-center gap-1 text-slate-600">
+                                  <span>PKR:</span>
+                                  <input
+                                    type="number"
+                                    min={1000}
+                                    max={5000000}
+                                    value={fDraft.farePkr}
+                                    onChange={(e) =>
+                                      setFlightDrafts((prev) => ({
+                                        ...prev,
+                                        [f.id]: {
+                                          ...fDraft,
+                                          farePkr: Number(e.target.value),
+                                        },
+                                      }))
+                                    }
+                                    className="w-24 px-2 py-1 border border-slate-300 rounded font-mono-tabular"
+                                  />
+                                </label>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setAuthError('');
+                                    if (
+                                      fDraft.departureTime.trim().length < 4 ||
+                                      fDraft.arrivalTime.trim().length < 4
+                                    ) {
                                       setAuthError(
-                                        err instanceof Error
-                                          ? err.message
-                                          : 'Unable to update flight.'
+                                        `Enter valid departure and arrival flight times (e.g. 09:00) for ${f.flightNumber}.`
+                                      );
+                                      return;
+                                    }
+                                    if (
+                                      fDraft.stopType === 'indirect' &&
+                                      (fDraft.viaCode.trim().length < 3 ||
+                                        fDraft.leg2FlightNumber.trim().length < 2 ||
+                                        fDraft.leg2DepartureTime.trim().length < 4 ||
+                                        fDraft.leg2ArrivalTime.trim().length < 4)
+                                    ) {
+                                      setAuthError(
+                                        `For Indirect flight ${f.flightNumber}, enter Via Code, Flight 2 #, Flight 2 Dep Time, and Flight 2 Arr Time.`
+                                      );
+                                      return;
+                                    }
+                                    void updateFlightInventory(f.id, {
+                                      seatsAvailable: fDraft.seatsAvailable,
+                                      farePkr: fDraft.farePkr,
+                                      stopType: fDraft.stopType,
+                                      viaCity:
+                                        fDraft.stopType === 'indirect'
+                                          ? fDraft.viaCity
+                                          : '',
+                                      viaCode:
+                                        fDraft.stopType === 'indirect'
+                                          ? fDraft.viaCode
+                                          : '',
+                                      leg2FlightNumber:
+                                        fDraft.stopType === 'indirect'
+                                          ? fDraft.leg2FlightNumber
+                                          : '',
+                                      leg2DepartureTime:
+                                        fDraft.stopType === 'indirect'
+                                          ? fDraft.leg2DepartureTime
+                                          : '',
+                                      leg2ArrivalTime:
+                                        fDraft.stopType === 'indirect'
+                                          ? fDraft.leg2ArrivalTime
+                                          : '',
+                                      departureTime: fDraft.departureTime,
+                                      arrivalTime: fDraft.arrivalTime,
+                                    })
+                                      .then(() =>
+                                        setActionNotice(
+                                          `Updated ${f.flightNumber} (${fDraft.stopType === 'indirect' ? `Indirect via ${fDraft.viaCode.toUpperCase()}` : 'Direct'}).`
+                                        )
                                       )
-                                    );
-                                }}
-                                className="px-3 py-1.5 font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded cursor-pointer"
-                              >
-                                Update
-                              </button>
+                                      .catch((err) =>
+                                        setAuthError(
+                                          err instanceof Error
+                                            ? err.message
+                                            : 'Unable to update flight.'
+                                        )
+                                      );
+                                  }}
+                                  className="px-3 py-1.5 font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded cursor-pointer"
+                                >
+                                  Update
+                                </button>
+                              </div>
+
+                              {fDraft.stopType === 'indirect' && (
+                                <div className="flex flex-wrap items-center gap-2 p-2.5 bg-amber-50/70 border border-amber-200 rounded-lg">
+                                  <span className="font-semibold text-amber-900 text-[11px]">
+                                    Flight 2:
+                                  </span>
+                                  <input
+                                    type="text"
+                                    value={fDraft.viaCity}
+                                    onChange={(e) =>
+                                      setFlightDrafts((prev) => ({
+                                        ...prev,
+                                        [f.id]: { ...fDraft, viaCity: e.target.value },
+                                      }))
+                                    }
+                                    placeholder="Via City (Dubai)"
+                                    className="w-28 px-2 py-1 border border-amber-300 rounded bg-white"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={fDraft.viaCode}
+                                    onChange={(e) =>
+                                      setFlightDrafts((prev) => ({
+                                        ...prev,
+                                        [f.id]: {
+                                          ...fDraft,
+                                          viaCode: e.target.value.toUpperCase(),
+                                        },
+                                      }))
+                                    }
+                                    placeholder="Via (DXB)"
+                                    className="w-20 px-2 py-1 border border-amber-300 rounded bg-white font-mono-tabular uppercase"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={fDraft.leg2FlightNumber}
+                                    onChange={(e) =>
+                                      setFlightDrafts((prev) => ({
+                                        ...prev,
+                                        [f.id]: {
+                                          ...fDraft,
+                                          leg2FlightNumber: e.target.value.toUpperCase(),
+                                        },
+                                      }))
+                                    }
+                                    placeholder="F2 # (EK-803)"
+                                    className="w-24 px-2 py-1 border border-amber-300 rounded bg-white font-mono-tabular uppercase"
+                                  />
+                                  <label className="inline-flex items-center gap-1 text-amber-900">
+                                    <span>F2 Dep:</span>
+                                    <input
+                                      type="text"
+                                      value={fDraft.leg2DepartureTime}
+                                      onChange={(e) =>
+                                        setFlightDrafts((prev) => ({
+                                          ...prev,
+                                          [f.id]: {
+                                            ...fDraft,
+                                            leg2DepartureTime: e.target.value,
+                                          },
+                                        }))
+                                      }
+                                      placeholder="14:20"
+                                      className="w-20 px-2 py-1 border border-amber-300 rounded bg-white font-mono-tabular"
+                                    />
+                                  </label>
+                                  <label className="inline-flex items-center gap-1 text-amber-900">
+                                    <span>F2 Arr:</span>
+                                    <input
+                                      type="text"
+                                      value={fDraft.leg2ArrivalTime}
+                                      onChange={(e) =>
+                                        setFlightDrafts((prev) => ({
+                                          ...prev,
+                                          [f.id]: {
+                                            ...fDraft,
+                                            leg2ArrivalTime: e.target.value,
+                                          },
+                                        }))
+                                      }
+                                      placeholder="17:10"
+                                      className="w-20 px-2 py-1 border border-amber-300 rounded bg-white font-mono-tabular"
+                                    />
+                                  </label>
+                                </div>
+                              )}
                             </div>
                           )}
                         </div>

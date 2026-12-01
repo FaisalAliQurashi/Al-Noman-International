@@ -232,17 +232,29 @@ export const GroupFlightFinder: React.FC<GroupFlightFinderProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 text-sm">
-                  {filteredFlights.map((flight) => (
+                  {filteredFlights.map((flight) => {
+                    const isIndirect = flight.stopType === 'indirect';
+                    const viaLabel = flight.viaCode || flight.viaCity || 'VIA';
+                    return (
                     <tr
                       key={flight.id}
                       className="hover:bg-slate-50/80 transition-colors"
                     >
                       <td className="py-4 px-5">
-                        <div className="font-semibold text-slate-900 flex items-center gap-1.5">
+                        <div className="font-semibold text-slate-900 flex flex-wrap items-center gap-1.5">
                           <span>
                             {flight.originCity} ({flight.originCode})
                           </span>
                           <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          {isIndirect && (flight.viaCode || flight.viaCity) && (
+                            <>
+                              <span className="text-amber-800">
+                                {flight.viaCity || flight.viaCode}
+                                {flight.viaCode ? ` (${flight.viaCode})` : ''}
+                              </span>
+                              <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                            </>
+                          )}
                           <span>
                             {flight.destinationCity} ({flight.destinationCode})
                           </span>
@@ -254,12 +266,12 @@ export const GroupFlightFinder: React.FC<GroupFlightFinderProps> = ({
                           <span>·</span>
                           <span
                             className={`font-semibold ${
-                              flight.stopType === 'indirect'
-                                ? 'text-amber-700'
-                                : 'text-emerald-700'
+                              isIndirect ? 'text-amber-700' : 'text-emerald-700'
                             }`}
                           >
-                            {flight.stopType === 'indirect' ? 'Indirect' : 'Direct'}
+                            {isIndirect
+                              ? `Indirect (2 Flights · Via ${viaLabel})`
+                              : 'Direct'}
                           </span>
                         </div>
                       </td>
@@ -273,16 +285,32 @@ export const GroupFlightFinder: React.FC<GroupFlightFinderProps> = ({
                           <div>
                             <div className="font-medium text-slate-900">{flight.airline}</div>
                             <div className="font-mono-tabular text-xs text-slate-500 mt-0.5">
-                              {flight.flightNumber}
+                              {isIndirect && flight.leg2FlightNumber
+                                ? `${flight.flightNumber} + ${flight.leg2FlightNumber}`
+                                : flight.flightNumber}
                             </div>
                           </div>
                         </div>
                       </td>
                       <td className="py-4 px-4">
                         <div className="font-medium text-slate-900">{flight.departureDate}</div>
-                        <div className="font-mono-tabular text-xs text-slate-500 mt-0.5">
-                          {flight.departureTime} – {flight.arrivalTime}
-                        </div>
+                        {isIndirect ? (
+                          <div className="font-mono-tabular text-[11px] text-slate-600 mt-0.5 space-y-0.5">
+                            <div>
+                              1st ({flight.flightNumber}): {flight.originCode}→{viaLabel}{' '}
+                              {flight.departureTime}–{flight.arrivalTime}
+                            </div>
+                            <div>
+                              2nd ({flight.leg2FlightNumber || 'Connecting'}): {viaLabel}→
+                              {flight.destinationCode} {flight.leg2DepartureTime || '—'}–
+                              {flight.leg2ArrivalTime || '—'}
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="font-mono-tabular text-xs text-slate-500 mt-0.5">
+                            {flight.departureTime} – {flight.arrivalTime}
+                          </div>
+                        )}
                       </td>
                       <td className="py-4 px-4 text-slate-700">{flight.baggage}</td>
                       <td className="py-4 px-4 text-right font-mono-tabular">
@@ -309,14 +337,18 @@ export const GroupFlightFinder: React.FC<GroupFlightFinderProps> = ({
                         </button>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
 
             {/* Mobile / Tablet Clean List */}
             <div className="lg:hidden divide-y divide-slate-200">
-              {filteredFlights.map((flight) => (
+              {filteredFlights.map((flight) => {
+                const isIndirect = flight.stopType === 'indirect';
+                const viaLabel = flight.viaCode || flight.viaCity || 'VIA';
+                return (
                 <div key={flight.id} className="p-4 sm:p-5 space-y-3">
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex items-start gap-2.5">
@@ -326,26 +358,36 @@ export const GroupFlightFinder: React.FC<GroupFlightFinderProps> = ({
                         size="sm"
                       />
                       <div>
-                        <div className="font-semibold text-slate-900 flex items-center gap-1.5">
+                        <div className="font-semibold text-slate-900 flex flex-wrap items-center gap-1.5">
                           <span>
                             {flight.originCity} ({flight.originCode})
                           </span>
                           <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          {isIndirect && (flight.viaCode || flight.viaCity) && (
+                            <>
+                              <span className="text-amber-800">
+                                {flight.viaCity || flight.viaCode}
+                                {flight.viaCode ? ` (${flight.viaCode})` : ''}
+                              </span>
+                              <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                            </>
+                          )}
                           <span>
                             {flight.destinationCity} ({flight.destinationCode})
                           </span>
                         </div>
                         <p className="text-xs text-slate-500 mt-0.5">
-                          {flight.airline} · {flight.flightNumber} ·{' '}
-                          {flight.tripType === 'oneway' ? 'One-Way' : 'Return'} ·{' '}
+                          {flight.airline} ·{' '}
+                          {isIndirect && flight.leg2FlightNumber
+                            ? `${flight.flightNumber} + ${flight.leg2FlightNumber}`
+                            : flight.flightNumber}{' '}
+                          · {flight.tripType === 'oneway' ? 'One-Way' : 'Return'} ·{' '}
                           <span
                             className={`font-semibold ${
-                              flight.stopType === 'indirect'
-                                ? 'text-amber-700'
-                                : 'text-emerald-700'
+                              isIndirect ? 'text-amber-700' : 'text-emerald-700'
                             }`}
                           >
-                            {flight.stopType === 'indirect' ? 'Indirect' : 'Direct'}
+                            {isIndirect ? `Indirect (Via ${viaLabel})` : 'Direct'}
                           </span>
                         </p>
                       </div>
@@ -361,10 +403,27 @@ export const GroupFlightFinder: React.FC<GroupFlightFinderProps> = ({
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs text-slate-600">
-                    <span>
-                      {flight.departureDate} · {flight.departureTime}–{flight.arrivalTime} ·{' '}
-                      {flight.baggage}
-                    </span>
+                    {isIndirect ? (
+                      <div className="font-mono-tabular space-y-0.5">
+                        <div>
+                          {flight.departureDate} · {flight.baggage}
+                        </div>
+                        <div>
+                          1st ({flight.flightNumber}): {flight.originCode}→{viaLabel}{' '}
+                          {flight.departureTime}–{flight.arrivalTime}
+                        </div>
+                        <div>
+                          2nd ({flight.leg2FlightNumber || 'Connecting'}): {viaLabel}→
+                          {flight.destinationCode} {flight.leg2DepartureTime || '—'}–
+                          {flight.leg2ArrivalTime || '—'}
+                        </div>
+                      </div>
+                    ) : (
+                      <span>
+                        {flight.departureDate} · {flight.departureTime}–{flight.arrivalTime} ·{' '}
+                        {flight.baggage}
+                      </span>
+                    )}
                     <button
                       type="button"
                       onClick={() => onHoldFlight(flight)}
@@ -374,7 +433,8 @@ export const GroupFlightFinder: React.FC<GroupFlightFinderProps> = ({
                     </button>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}

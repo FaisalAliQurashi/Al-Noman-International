@@ -74,7 +74,9 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'sector', 'airline', 'airlineCode', 'flightNumber',
           'originCity', 'originCode', 'destinationCity', 'destinationCode',
-          'tripType', 'stopType', 'departureDate', 'departureTime', 'arrivalTime',
+          'tripType', 'stopType', 'viaCity', 'viaCode',
+          'leg2FlightNumber', 'leg2DepartureTime', 'leg2ArrivalTime',
+          'departureDate', 'departureTime', 'arrivalTime',
           'baggage', 'seatsAvailable', 'farePkr', 'isActive',
           'createdAt', 'updatedAt'
         ])
@@ -88,6 +90,11 @@ service cloud.firestore {
         && data.destinationCode is string && data.destinationCode.size() >= 3 && data.destinationCode.size() <= 10
         && data.tripType in ['oneway', 'return']
         && (!('stopType' in data) || data.stopType in ['direct', 'indirect'])
+        && (!('viaCity' in data) || (data.viaCity is string && data.viaCity.size() <= 50))
+        && (!('viaCode' in data) || (data.viaCode is string && data.viaCode.size() <= 10))
+        && (!('leg2FlightNumber' in data) || (data.leg2FlightNumber is string && data.leg2FlightNumber.size() <= 20))
+        && (!('leg2DepartureTime' in data) || (data.leg2DepartureTime is string && data.leg2DepartureTime.size() <= 20))
+        && (!('leg2ArrivalTime' in data) || (data.leg2ArrivalTime is string && data.leg2ArrivalTime.size() <= 20))
         && data.departureDate is string && data.departureDate.size() >= 4 && data.departureDate.size() <= 40
         && data.departureTime is string && data.departureTime.size() >= 4 && data.departureTime.size() <= 20
         && data.arrivalTime is string && data.arrivalTime.size() >= 4 && data.arrivalTime.size() <= 20
@@ -232,7 +239,9 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'sector', 'airline', 'airlineCode', 'flightNumber',
           'originCity', 'originCode', 'destinationCity', 'destinationCode',
-          'tripType', 'stopType', 'departureDate', 'departureTime', 'arrivalTime',
+          'tripType', 'stopType', 'viaCity', 'viaCode',
+          'leg2FlightNumber', 'leg2DepartureTime', 'leg2ArrivalTime',
+          'departureDate', 'departureTime', 'arrivalTime',
           'baggage', 'seatsAvailable', 'farePkr', 'isActive', 'updatedAt'
         ]);
       allow delete: if isValidId(flightId) && isAdmin();

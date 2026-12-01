@@ -123,6 +123,11 @@ export interface NewFlightInput {
   destinationCode: string;
   tripType: TripType;
   stopType: FlightStopType;
+  viaCity?: string;
+  viaCode?: string;
+  leg2FlightNumber?: string;
+  leg2DepartureTime?: string;
+  leg2ArrivalTime?: string;
   departureDate: string;
   departureTime: string;
   arrivalTime: string;
@@ -163,6 +168,11 @@ interface FirebaseContextValue {
         | 'farePkr'
         | 'isActive'
         | 'stopType'
+        | 'viaCity'
+        | 'viaCode'
+        | 'leg2FlightNumber'
+        | 'leg2DepartureTime'
+        | 'leg2ArrivalTime'
         | 'departureTime'
         | 'arrivalTime'
       >
@@ -315,6 +325,11 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
             destinationCode: data.destinationCode,
             tripType: data.tripType,
             stopType: data.stopType === 'indirect' ? 'indirect' : 'direct',
+            viaCity: data.viaCity || '',
+            viaCode: data.viaCode || '',
+            leg2FlightNumber: data.leg2FlightNumber || '',
+            leg2DepartureTime: data.leg2DepartureTime || '',
+            leg2ArrivalTime: data.leg2ArrivalTime || '',
             departureDate: data.departureDate,
             departureTime: data.departureTime,
             arrivalTime: data.arrivalTime,
@@ -683,6 +698,26 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
         destinationCode: sanitizeText(input.destinationCode.toUpperCase(), 10) || 'JED',
         tripType: input.tripType,
         stopType: input.stopType === 'indirect' ? 'indirect' : 'direct',
+        viaCity:
+          input.stopType === 'indirect'
+            ? sanitizeText(input.viaCity || '', 50)
+            : '',
+        viaCode:
+          input.stopType === 'indirect'
+            ? sanitizeText((input.viaCode || '').toUpperCase(), 10)
+            : '',
+        leg2FlightNumber:
+          input.stopType === 'indirect'
+            ? sanitizeText((input.leg2FlightNumber || '').toUpperCase(), 20)
+            : '',
+        leg2DepartureTime:
+          input.stopType === 'indirect'
+            ? sanitizeText(input.leg2DepartureTime || '', 20)
+            : '',
+        leg2ArrivalTime:
+          input.stopType === 'indirect'
+            ? sanitizeText(input.leg2ArrivalTime || '', 20)
+            : '',
         departureDate: sanitizeText(input.departureDate, 40),
         departureTime:
           sanitizeText(input.departureTime, 20).length >= 4
@@ -714,6 +749,11 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
           | 'farePkr'
           | 'isActive'
           | 'stopType'
+          | 'viaCity'
+          | 'viaCode'
+          | 'leg2FlightNumber'
+          | 'leg2DepartureTime'
+          | 'leg2ArrivalTime'
           | 'departureTime'
           | 'arrivalTime'
         >
@@ -742,6 +782,24 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
         }
         if (updates.stopType !== undefined) {
           payload.stopType = updates.stopType === 'indirect' ? 'indirect' : 'direct';
+        }
+        if (updates.viaCity !== undefined) {
+          payload.viaCity = sanitizeText(updates.viaCity, 50);
+        }
+        if (updates.viaCode !== undefined) {
+          payload.viaCode = sanitizeText(updates.viaCode.toUpperCase(), 10);
+        }
+        if (updates.leg2FlightNumber !== undefined) {
+          payload.leg2FlightNumber = sanitizeText(
+            updates.leg2FlightNumber.toUpperCase(),
+            20
+          );
+        }
+        if (updates.leg2DepartureTime !== undefined) {
+          payload.leg2DepartureTime = sanitizeText(updates.leg2DepartureTime, 20);
+        }
+        if (updates.leg2ArrivalTime !== undefined) {
+          payload.leg2ArrivalTime = sanitizeText(updates.leg2ArrivalTime, 20);
         }
         if (updates.departureTime !== undefined) {
           const cleanDep = sanitizeText(updates.departureTime, 20);

@@ -14,6 +14,11 @@ export interface GroupFlight {
   destinationCode: string;
   tripType: TripType;
   stopType?: FlightStopType;
+  viaCity?: string;
+  viaCode?: string;
+  leg2FlightNumber?: string;
+  leg2DepartureTime?: string;
+  leg2ArrivalTime?: string;
   departureDate: string;
   departureTime: string;
   arrivalTime: string;
