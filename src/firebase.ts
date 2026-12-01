@@ -1,6 +1,12 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import {
+  doc,
+  getDocFromServer,
+  getFirestore,
+  initializeFirestore,
+  type Firestore,
+} from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
 const AI_STUDIO_PROJECT_ID = 'gen-lang-client-0975238742';
@@ -29,15 +35,24 @@ const activeDatabaseId =
       : undefined;
 
 const app = initializeApp(activeFirebaseConfig);
-export const db = activeDatabaseId
-  ? getFirestore(app, activeDatabaseId)
-  : getFirestore(app);
+
+function createFirestoreInstance(): Firestore {
+  try {
+    return activeDatabaseId
+      ? initializeFirestore(app, { experimentalAutoDetectLongPolling: true }, activeDatabaseId)
+      : initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+  } catch {
+    return activeDatabaseId ? getFirestore(app, activeDatabaseId) : getFirestore(app);
+  }
+}
+
+export const db = createFirestoreInstance();
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 
 export const ADMIN_EMAILS = [
   'alifaisalqurashi@gmail.com',
-  'faisalali87654321@gmail.com',
+  'alnomantravels@gmail.com',
   'faisal.ali87654321@gmail.com',
 ];
 
@@ -94,11 +109,24 @@ export function handleFirestoreError(
 }
 
 async function testConnection() {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return;
+  }
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      try {
+        await getDocFromServer(doc(db, 'test', 'connection'));
+      } catch (retryError) {
+        if (
+          retryError instanceof Error &&
+          retryError.message.includes('the client is offline')
+        ) {
+          console.warn('Firestore connection check deferred while network is offline.');
+        }
+      }
     }
   }
 }

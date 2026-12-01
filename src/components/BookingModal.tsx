@@ -211,7 +211,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+92 308 2182010"
+                    placeholder="03082111004"
                     className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-2 focus:outline-blue-700"
                   />
                 </div>

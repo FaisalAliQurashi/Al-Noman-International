@@ -696,7 +696,7 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                         type="tel"
                         value={agentPhone}
                         onChange={(e) => setAgentPhone(e.target.value)}
-                        placeholder="+92 308 2182010"
+                        placeholder="03082111004"
                         className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg"
                       />
                     </div>

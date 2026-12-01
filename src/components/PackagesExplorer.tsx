@@ -185,7 +185,7 @@ export const PackagesExplorer: React.FC<PackagesExplorerProps> = ({
               {
                 step: 'Step 02',
                 title: 'Hold Seat or Message on WhatsApp',
-                desc: 'Click Hold Seat or submit your details. Partner agents and families can also connect directly via +92 308 2182010 anytime, 24/7.',
+                desc: 'Click Hold Seat or submit your details. Partner agents and families can also connect directly via 03082111004 anytime, 24/7.',
               },
               {
                 step: 'Step 03',

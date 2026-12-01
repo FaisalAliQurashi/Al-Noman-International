@@ -66,10 +66,10 @@ export const POPULAR_AIRLINES: AirlineItem[] = [
 export const AGENCY_CONTACT = {
   name: 'Al-Naman Travels',
   address: 'Near Nazrana Cinema, Old NADRA Office Wala Bazar, Haroonabad, 62100',
-  phoneDisplay: '+92 308 2182010',
-  phoneHref: '+923082182010',
-  whatsappUrl: 'https://wa.me/923082182010',
-  email: 'faisalali87654321@gmail.com',
+  phoneDisplay: '03082111004',
+  phoneHref: '+923082111004',
+  whatsappUrl: 'https://wa.me/923082111004',
+  email: 'alnomantravels@gmail.com',
   hours: 'Open 24/7 · B2B & Direct Family Desk',
 };
 
