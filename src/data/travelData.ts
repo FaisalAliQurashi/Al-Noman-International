@@ -1,5 +1,6 @@
 export type SectorCategory = 'all' | 'ksa' | 'uae' | 'gulf' | 'uk';
 export type TripType = 'oneway' | 'return';
+export type FlightStopType = 'direct' | 'indirect';
 
 export interface GroupFlight {
   id: string;
@@ -12,6 +13,7 @@ export interface GroupFlight {
   destinationCity: string;
   destinationCode: string;
   tripType: TripType;
+  stopType?: FlightStopType;
   departureDate: string;
   departureTime: string;
   arrivalTime: string;

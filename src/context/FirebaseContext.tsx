@@ -35,6 +35,7 @@ import {
 } from '../firebase';
 import {
   AirlineItem,
+  FlightStopType,
   GROUP_FLIGHTS,
   GroupFlight,
   POPULAR_AIRLINES,
@@ -121,6 +122,7 @@ export interface NewFlightInput {
   destinationCity: string;
   destinationCode: string;
   tripType: TripType;
+  stopType: FlightStopType;
   departureDate: string;
   departureTime: string;
   arrivalTime: string;
@@ -154,7 +156,17 @@ interface FirebaseContextValue {
   createFlight: (input: NewFlightInput) => Promise<void>;
   updateFlightInventory: (
     flightId: string,
-    updates: Partial<Pick<FirestoreFlight, 'seatsAvailable' | 'farePkr' | 'isActive'>>
+    updates: Partial<
+      Pick<
+        FirestoreFlight,
+        | 'seatsAvailable'
+        | 'farePkr'
+        | 'isActive'
+        | 'stopType'
+        | 'departureTime'
+        | 'arrivalTime'
+      >
+    >
   ) => Promise<void>;
   deleteFlight: (flightId: string) => Promise<void>;
   seedStarterAirlines: () => Promise<void>;
@@ -176,6 +188,12 @@ interface FirebaseContextValue {
     customerName: string;
     phone: string;
     seatsRequested: number;
+    passengerName?: string;
+    passportNumber?: string;
+    agentAgencyName?: string;
+    agentPhone?: string;
+    ticketRemarks?: string;
+    passengers?: string[];
   }) => Promise<string>;
   saveBookingPassengerDetails: (
     bookingId: string,
@@ -296,6 +314,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
             destinationCity: data.destinationCity,
             destinationCode: data.destinationCode,
             tripType: data.tripType,
+            stopType: data.stopType === 'indirect' ? 'indirect' : 'direct',
             departureDate: data.departureDate,
             departureTime: data.departureTime,
             arrivalTime: data.arrivalTime,
@@ -618,6 +637,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
           destinationCity: sanitizeText(flight.destinationCity, 50),
           destinationCode: sanitizeText(flight.destinationCode, 10),
           tripType: flight.tripType,
+          stopType: flight.stopType === 'indirect' ? 'indirect' : 'direct',
           departureDate: sanitizeText(flight.departureDate, 40),
           departureTime: sanitizeText(flight.departureTime, 20),
           arrivalTime: sanitizeText(flight.arrivalTime, 20),
@@ -662,9 +682,16 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
         destinationCity: sanitizeText(input.destinationCity, 50) || 'Jeddah',
         destinationCode: sanitizeText(input.destinationCode.toUpperCase(), 10) || 'JED',
         tripType: input.tripType,
+        stopType: input.stopType === 'indirect' ? 'indirect' : 'direct',
         departureDate: sanitizeText(input.departureDate, 40),
-        departureTime: sanitizeText(input.departureTime, 20) || '09:00',
-        arrivalTime: sanitizeText(input.arrivalTime, 20) || '12:30',
+        departureTime:
+          sanitizeText(input.departureTime, 20).length >= 4
+            ? sanitizeText(input.departureTime, 20)
+            : '09:00',
+        arrivalTime:
+          sanitizeText(input.arrivalTime, 20).length >= 4
+            ? sanitizeText(input.arrivalTime, 20)
+            : '12:30',
         baggage: sanitizeText(input.baggage, 60) || '30 kg + 7 kg hand',
         seatsAvailable: Math.max(0, Math.min(500, Number.isFinite(rawSeats) ? rawSeats : 0)),
         farePkr: Math.max(1000, Math.min(5000000, Number.isFinite(rawFare) ? rawFare : 1000)),
@@ -680,7 +707,17 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
   const updateFlightInventory = useCallback(
     async (
       flightId: string,
-      updates: Partial<Pick<FirestoreFlight, 'seatsAvailable' | 'farePkr' | 'isActive'>>
+      updates: Partial<
+        Pick<
+          FirestoreFlight,
+          | 'seatsAvailable'
+          | 'farePkr'
+          | 'isActive'
+          | 'stopType'
+          | 'departureTime'
+          | 'arrivalTime'
+        >
+      >
     ) => {
       try {
         const payload: Record<string, unknown> = {
@@ -702,6 +739,21 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
         }
         if (updates.isActive !== undefined) {
           payload.isActive = Boolean(updates.isActive);
+        }
+        if (updates.stopType !== undefined) {
+          payload.stopType = updates.stopType === 'indirect' ? 'indirect' : 'direct';
+        }
+        if (updates.departureTime !== undefined) {
+          const cleanDep = sanitizeText(updates.departureTime, 20);
+          if (cleanDep.length >= 4) {
+            payload.departureTime = cleanDep;
+          }
+        }
+        if (updates.arrivalTime !== undefined) {
+          const cleanArr = sanitizeText(updates.arrivalTime, 20);
+          if (cleanArr.length >= 4) {
+            payload.arrivalTime = cleanArr;
+          }
         }
         await updateDoc(doc(db, 'flights', flightId), payload);
       } catch (error) {
@@ -893,7 +945,11 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
   const isFlightsSeeded = firestoreFlights.length > 0;
   const displayedFlights: FirestoreFlight[] = isFlightsSeeded
     ? firestoreFlights
-    : GROUP_FLIGHTS.map((f) => ({ ...f, isActive: true }));
+    : GROUP_FLIGHTS.map((f) => ({
+        ...f,
+        stopType: f.stopType ?? 'direct',
+        isActive: true,
+      }));
 
   const isAirlinesSeeded = firestoreAirlines.length > 0;
   const displayedAirlines: FirestoreAirline[] = isAirlinesSeeded
@@ -911,11 +967,23 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
       customerName,
       phone,
       seatsRequested,
+      passengerName = '',
+      passportNumber = '',
+      agentAgencyName = '',
+      agentPhone = '',
+      ticketRemarks = '',
+      passengers = [],
     }: {
       flight: FirestoreFlight;
       customerName: string;
       phone: string;
       seatsRequested: number;
+      passengerName?: string;
+      passportNumber?: string;
+      agentAgencyName?: string;
+      agentPhone?: string;
+      ticketRemarks?: string;
+      passengers?: string[];
     }) => {
       const currentUser = auth.currentUser;
       if (!currentUser || !currentUser.emailVerified) {
@@ -924,10 +992,25 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
       const cleanName = sanitizeText(customerName, 100);
       const cleanPhone = sanitizePhone(phone);
       const seats = Math.max(1, Math.min(20, Number(seatsRequested)));
+      const cleanPassengers = passengers
+        .map((item) => sanitizeText(item, 200))
+        .filter(Boolean)
+        .slice(0, 20);
+      const cleanPassengerName = sanitizeText(passengerName, 120);
+      const cleanPassportNumber = sanitizeText(passportNumber.toUpperCase(), 40);
+      const cleanAgencyName = sanitizeText(agentAgencyName, 120);
+      const cleanAgentPhone = sanitizePhone(agentPhone);
+      const cleanRemarks = sanitizeText(ticketRemarks, 300);
 
       // If /flights hasn't been seeded by an admin yet, save safely as an inquiry
       if (!isFlightsSeeded) {
         try {
+          const paxSummary =
+            cleanPassengers.length > 0
+              ? ` Passengers: ${cleanPassengers.join('; ')}`
+              : cleanPassengerName
+                ? ` Passenger: ${cleanPassengerName}${cleanPassportNumber ? ` (${cleanPassportNumber})` : ''}`
+                : '';
           const ref = await addDoc(collection(db, 'inquiries'), {
             userId: currentUser.uid,
             userEmail: sanitizeText(currentUser.email || 'user@example.com', 120),
@@ -935,7 +1018,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
             phone: cleanPhone,
             serviceType: 'Group Air Tickets',
             message: sanitizeText(
-              `Seat Hold Request: ${seats} seat(s) on ${flight.flightNumber} (${flight.originCode} -> ${flight.destinationCode}) departing ${flight.departureDate} at PKR ${flight.farePkr.toLocaleString()}.`,
+              `Seat Hold Request: ${seats} seat(s) on ${flight.flightNumber} (${flight.originCode} -> ${flight.destinationCode}) departing ${flight.departureDate} at PKR ${flight.farePkr.toLocaleString()}.${paxSummary}`,
               1000
             ),
             status: 'new',
@@ -967,6 +1050,12 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
           status: 'pending',
           pnrCode: '',
           adminNote: '',
+          ...(cleanPassengerName ? { passengerName: cleanPassengerName } : {}),
+          ...(cleanPassportNumber ? { passportNumber: cleanPassportNumber } : {}),
+          ...(cleanAgencyName ? { agentAgencyName: cleanAgencyName } : {}),
+          ...(cleanAgentPhone ? { agentPhone: cleanAgentPhone } : {}),
+          ...(cleanRemarks ? { ticketRemarks: cleanRemarks } : {}),
+          ...(cleanPassengers.length > 0 ? { passengers: cleanPassengers } : {}),
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });

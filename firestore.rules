@@ -74,7 +74,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'sector', 'airline', 'airlineCode', 'flightNumber',
           'originCity', 'originCode', 'destinationCity', 'destinationCode',
-          'tripType', 'departureDate', 'departureTime', 'arrivalTime',
+          'tripType', 'stopType', 'departureDate', 'departureTime', 'arrivalTime',
           'baggage', 'seatsAvailable', 'farePkr', 'isActive',
           'createdAt', 'updatedAt'
         ])
@@ -87,6 +87,7 @@ service cloud.firestore {
         && data.destinationCity is string && data.destinationCity.size() >= 2 && data.destinationCity.size() <= 50
         && data.destinationCode is string && data.destinationCode.size() >= 3 && data.destinationCode.size() <= 10
         && data.tripType in ['oneway', 'return']
+        && (!('stopType' in data) || data.stopType in ['direct', 'indirect'])
         && data.departureDate is string && data.departureDate.size() >= 4 && data.departureDate.size() <= 40
         && data.departureTime is string && data.departureTime.size() >= 4 && data.departureTime.size() <= 20
         && data.arrivalTime is string && data.arrivalTime.size() >= 4 && data.arrivalTime.size() <= 20
@@ -231,7 +232,7 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'sector', 'airline', 'airlineCode', 'flightNumber',
           'originCity', 'originCode', 'destinationCity', 'destinationCode',
-          'tripType', 'departureDate', 'departureTime', 'arrivalTime',
+          'tripType', 'stopType', 'departureDate', 'departureTime', 'arrivalTime',
           'baggage', 'seatsAvailable', 'farePkr', 'isActive', 'updatedAt'
         ]);
       allow delete: if isValidId(flightId) && isAdmin();
@@ -354,7 +355,7 @@ service cloud.firestore {
           ) ||
           (
             isOwner(existing().userId) &&
-            existing().status in ['confirmed', 'pnr_issued'] &&
+            existing().status in ['pending', 'confirmed', 'pnr_issued'] &&
             incoming().status == existing().status &&
             incoming().pnrCode == existing().pnrCode &&
             incoming().adminNote == existing().adminNote &&

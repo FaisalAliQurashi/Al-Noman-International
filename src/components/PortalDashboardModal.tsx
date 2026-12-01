@@ -9,7 +9,12 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { AGENCY_CONTACT, SectorCategory, TripType } from '../data/travelData';
+import {
+  AGENCY_CONTACT,
+  FlightStopType,
+  SectorCategory,
+  TripType,
+} from '../data/travelData';
 import {
   AgentStatus,
   BookingStatus,
@@ -82,7 +87,7 @@ async function resizeLogoFile(file: File): Promise<string> {
 }
 
 const STATUS_TEXT: Record<string, string> = {
-  pending: 'Pending Review',
+  pending: 'On Hold',
   confirmed: 'Confirmed',
   pnr_issued: 'PNR Issued',
   cancelled: 'Cancelled',
@@ -161,6 +166,7 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
     destinationCity: 'Jeddah',
     destinationCode: 'JED',
     tripType: 'oneway',
+    stopType: 'direct',
     departureDate: '',
     departureTime: '09:00',
     arrivalTime: '12:30',
@@ -198,7 +204,16 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
     Record<string, { status: InquiryStatus; adminNote: string }>
   >({});
   const [flightDrafts, setFlightDrafts] = useState<
-    Record<string, { seatsAvailable: number; farePkr: number }>
+    Record<
+      string,
+      {
+        seatsAvailable: number;
+        farePkr: number;
+        stopType: FlightStopType;
+        departureTime: string;
+        arrivalTime: string;
+      }
+    >
   >({});
   const [airlineDrafts, setAirlineDrafts] = useState<
     Record<string, NewAirlineInput>
@@ -311,17 +326,21 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
       newFlight.flightNumber.trim().length < 2 ||
       newFlight.originCode.trim().length < 3 ||
       newFlight.destinationCode.trim().length < 3 ||
-      newFlight.departureDate.trim().length < 4
+      newFlight.departureDate.trim().length < 4 ||
+      newFlight.departureTime.trim().length < 4 ||
+      newFlight.arrivalTime.trim().length < 4
     ) {
       setAuthError(
-        'Please fill airline, flight number, 3-letter origin/destination codes, and departure date (at least 4 characters).'
+        'Please fill airline, flight number, 3-letter origin/destination codes, departure date, and departure/arrival flight times (e.g. 09:00).'
       );
       return;
     }
     try {
       await createFlight(newFlight);
       setShowAddFlight(false);
-      setActionNotice(`Added flight ${newFlight.flightNumber.toUpperCase()} to live database.`);
+      setActionNotice(
+        `Added ${newFlight.stopType === 'indirect' ? 'Indirect' : 'Direct'} flight ${newFlight.flightNumber.toUpperCase()} (${newFlight.departureTime}–${newFlight.arrivalTime}) to live database.`
+      );
       setNewFlight({
         ...newFlight,
         airline: '',
@@ -548,7 +567,9 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                     myBookings.map((b) => {
                       const canPrintTicket =
                         !isAdmin &&
-                        (b.status === 'confirmed' || b.status === 'pnr_issued');
+                        (b.status === 'pending' ||
+                          b.status === 'confirmed' ||
+                          b.status === 'pnr_issued');
                       return (
                         <div
                           key={b.id}
@@ -564,16 +585,34 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                             </div>
                             <div className="text-xs text-slate-700">
                               Status:{' '}
-                              <span className="font-semibold">
+                              <span
+                                className={`font-semibold ${
+                                  b.status === 'pending'
+                                    ? 'text-amber-700'
+                                    : b.status === 'cancelled'
+                                      ? 'text-red-700'
+                                      : 'text-emerald-700'
+                                }`}
+                              >
                                 {STATUS_TEXT[b.status] || b.status}
                               </span>
                               {b.pnrCode ? ` · PNR: ${b.pnrCode}` : ''}
                             </div>
-                            {b.passengerName && (
-                              <p className="text-xs text-emerald-800">
-                                Passenger: {b.passengerName}
-                                {b.passportNumber ? ` (PP: ${b.passportNumber})` : ''}
-                              </p>
+                            {b.passengers && b.passengers.length > 0 ? (
+                              <div className="text-xs text-slate-700 pt-1 space-y-0.5">
+                                {b.passengers.map((pLine, pIdx) => (
+                                  <div key={pIdx} className="font-mono-tabular">
+                                    Seat {pIdx + 1}: {pLine}
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              b.passengerName && (
+                                <p className="text-xs text-emerald-800">
+                                  Passenger: {b.passengerName}
+                                  {b.passportNumber ? ` (PP: ${b.passportNumber})` : ''}
+                                </p>
+                              )
                             )}
                             {b.adminNote && (
                               <p className="text-xs text-blue-800">
@@ -581,8 +620,8 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                               </p>
                             )}
                             {!isAdmin && b.status === 'pending' && (
-                              <p className="text-[11px] text-slate-500">
-                                Customer info &amp; ticket print unlocks once Admin confirms this seat.
+                              <p className="text-[11px] text-amber-800">
+                                Status is On Hold — you can print your Hold ticket now; PNR updates once Admin confirms.
                               </p>
                             )}
                           </div>
@@ -595,7 +634,9 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                                 className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors cursor-pointer"
                               >
                                 <Printer className="w-3.5 h-3.5" />
-                                Customer Info &amp; Print Ticket
+                                {b.status === 'pending'
+                                  ? 'Print Hold Ticket'
+                                  : 'Customer Info & Print Ticket'}
                               </button>
                             )}
                             {b.status === 'pending' && (
@@ -817,6 +858,7 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                               </div>
                               <div className="text-xs text-slate-500 mt-0.5">
                                 Account: {b.userEmail}
+                                {b.agentAgencyName ? ` · Agency: ${b.agentAgencyName}` : ''}
                               </div>
                             </div>
                             <a
@@ -831,6 +873,29 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                               WhatsApp Client
                             </a>
                           </div>
+
+                          {(b.passengers && b.passengers.length > 0) || b.passengerName ? (
+                            <div className="p-3 bg-white border border-slate-200 rounded-lg text-xs space-y-1">
+                              <div className="font-semibold text-slate-700 uppercase tracking-wide text-[11px]">
+                                Customer / Passenger Details
+                              </div>
+                              {b.passengers && b.passengers.length > 0 ? (
+                                b.passengers.map((pLine, pIdx) => (
+                                  <div
+                                    key={pIdx}
+                                    className="font-mono-tabular text-slate-800"
+                                  >
+                                    Seat {pIdx + 1}: {pLine}
+                                  </div>
+                                ))
+                              ) : (
+                                <div className="font-mono-tabular text-slate-800">
+                                  {b.passengerName}
+                                  {b.passportNumber ? ` · PP: ${b.passportNumber}` : ''}
+                                </div>
+                              )}
+                            </div>
+                          ) : null}
 
                           <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-2 border-t border-slate-200">
                             <select
@@ -1092,10 +1157,26 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                             tripType: e.target.value as TripType,
                           })
                         }
+                        aria-label="Trip Type"
                         className="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
                       >
                         <option value="oneway">One-Way Group</option>
                         <option value="return">Return Group</option>
+                      </select>
+
+                      <select
+                        value={newFlight.stopType}
+                        onChange={(e) =>
+                          setNewFlight({
+                            ...newFlight,
+                            stopType: e.target.value as FlightStopType,
+                          })
+                        }
+                        aria-label="Direct or Indirect Flight"
+                        className="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+                      >
+                        <option value="direct">Direct Flight</option>
+                        <option value="indirect">Indirect / Connecting</option>
                       </select>
 
                       <input
@@ -1174,6 +1255,28 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
 
                       <input
                         type="text"
+                        placeholder="Dep Time (e.g. 09:00)"
+                        aria-label="Departure Time"
+                        value={newFlight.departureTime}
+                        onChange={(e) =>
+                          setNewFlight({ ...newFlight, departureTime: e.target.value })
+                        }
+                        className="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white font-mono-tabular"
+                      />
+
+                      <input
+                        type="text"
+                        placeholder="Arr Time (e.g. 12:30)"
+                        aria-label="Arrival Time"
+                        value={newFlight.arrivalTime}
+                        onChange={(e) =>
+                          setNewFlight({ ...newFlight, arrivalTime: e.target.value })
+                        }
+                        className="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white font-mono-tabular"
+                      />
+
+                      <input
+                        type="text"
                         placeholder="Baggage (30 kg)"
                         value={newFlight.baggage}
                         onChange={(e) =>
@@ -1208,7 +1311,7 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                         className="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
                       />
 
-                      <div className="sm:col-span-4 flex justify-end">
+                      <div className="sm:col-span-2 flex justify-end items-center">
                         <button
                           type="submit"
                           className="px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
@@ -1224,32 +1327,131 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                       const fDraft = flightDrafts[f.id] || {
                         seatsAvailable: f.seatsAvailable,
                         farePkr: f.farePkr,
+                        stopType: f.stopType === 'indirect' ? 'indirect' : 'direct',
+                        departureTime: f.departureTime,
+                        arrivalTime: f.arrivalTime,
                       };
                       return (
                         <div
                           key={f.id}
-                          className="p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white text-xs"
+                          className="p-3.5 flex flex-col gap-3 bg-white text-xs"
                         >
-                          <div className="flex items-center gap-3">
-                            <AirlineLogo
-                              airline={f.airline}
-                              airlineCode={f.airlineCode}
-                              size="sm"
-                            />
-                            <div>
-                              <div className="font-semibold text-slate-900">
-                                {f.originCode} → {f.destinationCode} · {f.flightNumber} (
-                                {f.airline})
-                              </div>
-                              <div className="text-slate-500 mt-0.5 font-mono-tabular">
-                                {f.departureDate} · {f.seatsAvailable} seats · PKR{' '}
-                                {f.farePkr.toLocaleString()}
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-3">
+                              <AirlineLogo
+                                airline={f.airline}
+                                airlineCode={f.airlineCode}
+                                size="sm"
+                              />
+                              <div>
+                                <div className="font-semibold text-slate-900 flex flex-wrap items-center gap-1.5">
+                                  <span>
+                                    {f.originCode} → {f.destinationCode} · {f.flightNumber} ({f.airline})
+                                  </span>
+                                  <span
+                                    className={`px-1.5 py-0.5 text-[10px] font-bold uppercase rounded border ${
+                                      f.stopType === 'indirect'
+                                        ? 'text-amber-800 bg-amber-50 border-amber-200'
+                                        : 'text-emerald-800 bg-emerald-50 border-emerald-200'
+                                    }`}
+                                  >
+                                    {f.stopType === 'indirect' ? 'Indirect' : 'Direct'}
+                                  </span>
+                                </div>
+                                <div className="text-slate-500 mt-0.5 font-mono-tabular">
+                                  {f.departureDate} · {f.departureTime}–{f.arrivalTime} ·{' '}
+                                  {f.seatsAvailable} seats · PKR{' '}
+                                  {f.farePkr.toLocaleString()}
+                                </div>
                               </div>
                             </div>
+
+                            {isFlightsSeeded && (
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void updateFlightInventory(f.id, {
+                                      isActive: !f.isActive,
+                                    })
+                                  }
+                                  className="px-2.5 py-1.5 border border-slate-300 rounded hover:bg-slate-50 cursor-pointer"
+                                >
+                                  {f.isActive ? 'Hide' : 'Show'}
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Delete ${f.flightNumber}`}
+                                  onClick={() =>
+                                    void deleteFlight(f.id).then(() =>
+                                      setActionNotice(`Deleted flight ${f.flightNumber}.`)
+                                    )
+                                  }
+                                  className="p-1.5 text-red-700 hover:bg-red-50 rounded cursor-pointer"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            )}
                           </div>
 
                           {isFlightsSeeded && (
-                            <div className="flex flex-wrap items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                              <label className="inline-flex items-center gap-1 text-slate-600">
+                                <span>Route:</span>
+                                <select
+                                  value={fDraft.stopType}
+                                  onChange={(e) =>
+                                    setFlightDrafts((prev) => ({
+                                      ...prev,
+                                      [f.id]: {
+                                        ...fDraft,
+                                        stopType: e.target.value as FlightStopType,
+                                      },
+                                    }))
+                                  }
+                                  className="px-2 py-1 border border-slate-300 rounded bg-white"
+                                >
+                                  <option value="direct">Direct</option>
+                                  <option value="indirect">Indirect</option>
+                                </select>
+                              </label>
+                              <label className="inline-flex items-center gap-1 text-slate-600">
+                                <span>Dep:</span>
+                                <input
+                                  type="text"
+                                  value={fDraft.departureTime}
+                                  onChange={(e) =>
+                                    setFlightDrafts((prev) => ({
+                                      ...prev,
+                                      [f.id]: {
+                                        ...fDraft,
+                                        departureTime: e.target.value,
+                                      },
+                                    }))
+                                  }
+                                  placeholder="09:00"
+                                  className="w-20 px-2 py-1 border border-slate-300 rounded font-mono-tabular"
+                                />
+                              </label>
+                              <label className="inline-flex items-center gap-1 text-slate-600">
+                                <span>Arr:</span>
+                                <input
+                                  type="text"
+                                  value={fDraft.arrivalTime}
+                                  onChange={(e) =>
+                                    setFlightDrafts((prev) => ({
+                                      ...prev,
+                                      [f.id]: {
+                                        ...fDraft,
+                                        arrivalTime: e.target.value,
+                                      },
+                                    }))
+                                  }
+                                  placeholder="12:30"
+                                  className="w-20 px-2 py-1 border border-slate-300 rounded font-mono-tabular"
+                                />
+                              </label>
                               <label className="inline-flex items-center gap-1 text-slate-600">
                                 <span>Seats:</span>
                                 <input
@@ -1290,40 +1492,40 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                               </label>
                               <button
                                 type="button"
-                                onClick={() =>
+                                onClick={() => {
+                                  setAuthError('');
+                                  if (
+                                    fDraft.departureTime.trim().length < 4 ||
+                                    fDraft.arrivalTime.trim().length < 4
+                                  ) {
+                                    setAuthError(
+                                      `Enter valid departure and arrival flight times (e.g. 09:00) for ${f.flightNumber}.`
+                                    );
+                                    return;
+                                  }
                                   void updateFlightInventory(f.id, {
                                     seatsAvailable: fDraft.seatsAvailable,
                                     farePkr: fDraft.farePkr,
-                                  }).then(() =>
-                                    setActionNotice(`Saved seats and fare for ${f.flightNumber}.`)
-                                  )
-                                }
-                                className="px-2.5 py-1.5 font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded cursor-pointer"
+                                    stopType: fDraft.stopType,
+                                    departureTime: fDraft.departureTime,
+                                    arrivalTime: fDraft.arrivalTime,
+                                  })
+                                    .then(() =>
+                                      setActionNotice(
+                                        `Updated ${f.flightNumber} (${fDraft.stopType === 'indirect' ? 'Indirect' : 'Direct'}, ${fDraft.departureTime}–${fDraft.arrivalTime}).`
+                                      )
+                                    )
+                                    .catch((err) =>
+                                      setAuthError(
+                                        err instanceof Error
+                                          ? err.message
+                                          : 'Unable to update flight.'
+                                      )
+                                    );
+                                }}
+                                className="px-3 py-1.5 font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded cursor-pointer"
                               >
                                 Update
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void updateFlightInventory(f.id, {
-                                    isActive: !f.isActive,
-                                  })
-                                }
-                                className="px-2.5 py-1.5 border border-slate-300 rounded hover:bg-slate-50 cursor-pointer"
-                              >
-                                {f.isActive ? 'Hide' : 'Show'}
-                              </button>
-                              <button
-                                type="button"
-                                aria-label={`Delete ${f.flightNumber}`}
-                                onClick={() =>
-                                  void deleteFlight(f.id).then(() =>
-                                    setActionNotice(`Deleted flight ${f.flightNumber}.`)
-                                  )
-                                }
-                                className="p-1.5 text-red-700 hover:bg-red-50 rounded cursor-pointer"
-                              >
-                                <Trash2 className="w-4 h-4" />
                               </button>
                             </div>
                           )}

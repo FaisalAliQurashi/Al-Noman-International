@@ -52,6 +52,11 @@
           "type": "string",
           "enum": ["oneway", "return"]
         },
+        "stopType": {
+          "type": "string",
+          "enum": ["direct", "indirect"],
+          "description": "Whether the flight is direct or indirect (connecting)."
+        },
         "departureDate": {
           "type": "string",
           "minLength": 4,

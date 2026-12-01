@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, RotateCcw, Search } from 'lucide-react';
-import { SectorCategory, TripType } from '../data/travelData';
+import { FlightStopType, SectorCategory, TripType } from '../data/travelData';
 import { FirestoreFlight, useFirebase } from '../context/FirebaseContext';
 import { AirlineLogo } from './AirlineLogo';
 
@@ -22,6 +22,7 @@ export const GroupFlightFinder: React.FC<GroupFlightFinderProps> = ({
   const { flights, loadingFlights } = useFirebase();
   const [sector, setSector] = useState<SectorCategory>('all');
   const [tripType, setTripType] = useState<'all' | TripType>('all');
+  const [stopType, setStopType] = useState<'all' | FlightStopType>('all');
   const [originCity, setOriginCity] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -35,6 +36,9 @@ export const GroupFlightFinder: React.FC<GroupFlightFinderProps> = ({
     return visibleFlights.filter((flight) => {
       if (sector !== 'all' && flight.sector !== sector) return false;
       if (tripType !== 'all' && flight.tripType !== tripType) return false;
+      const flightStop: FlightStopType =
+        flight.stopType === 'indirect' ? 'indirect' : 'direct';
+      if (stopType !== 'all' && flightStop !== stopType) return false;
       if (originCity !== 'all' && flight.originCode !== originCity) return false;
       if (q) {
         const haystack =
@@ -43,11 +47,12 @@ export const GroupFlightFinder: React.FC<GroupFlightFinderProps> = ({
       }
       return true;
     });
-  }, [visibleFlights, sector, tripType, originCity, searchQuery]);
+  }, [visibleFlights, sector, tripType, stopType, originCity, searchQuery]);
 
   const resetFilters = () => {
     setSector('all');
     setTripType('all');
+    setStopType('all');
     setOriginCity('all');
     setSearchQuery('');
   };
@@ -128,9 +133,9 @@ export const GroupFlightFinder: React.FC<GroupFlightFinderProps> = ({
             </div>
           </div>
 
-          {/* Search & Departure Airport Row */}
+          {/* Search, Direct/Indirect & Departure Airport Row */}
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-            <div className="sm:col-span-6 relative">
+            <div className="sm:col-span-5 relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <label htmlFor="flight-search" className="sr-only">
                 Search airline, flight number, or city
@@ -145,7 +150,23 @@ export const GroupFlightFinder: React.FC<GroupFlightFinderProps> = ({
               />
             </div>
 
-            <div className="sm:col-span-4">
+            <div className="sm:col-span-2">
+              <label htmlFor="stop-filter" className="sr-only">
+                Direct or Indirect Flight
+              </label>
+              <select
+                id="stop-filter"
+                value={stopType}
+                onChange={(e) => setStopType(e.target.value as 'all' | FlightStopType)}
+                className="w-full px-3 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-2 focus:outline-blue-700"
+              >
+                <option value="all">Direct &amp; Indirect</option>
+                <option value="direct">Direct Only</option>
+                <option value="indirect">Indirect Only</option>
+              </select>
+            </div>
+
+            <div className="sm:col-span-3">
               <label htmlFor="origin-filter" className="sr-only">
                 Departure Airport
               </label>
@@ -226,8 +247,20 @@ export const GroupFlightFinder: React.FC<GroupFlightFinderProps> = ({
                             {flight.destinationCity} ({flight.destinationCode})
                           </span>
                         </div>
-                        <div className="text-xs text-slate-500 mt-0.5">
-                          {flight.tripType === 'oneway' ? 'One-Way Group' : 'Return Group'}
+                        <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-2">
+                          <span>
+                            {flight.tripType === 'oneway' ? 'One-Way Group' : 'Return Group'}
+                          </span>
+                          <span>·</span>
+                          <span
+                            className={`font-semibold ${
+                              flight.stopType === 'indirect'
+                                ? 'text-amber-700'
+                                : 'text-emerald-700'
+                            }`}
+                          >
+                            {flight.stopType === 'indirect' ? 'Indirect' : 'Direct'}
+                          </span>
                         </div>
                       </td>
                       <td className="py-4 px-4">
@@ -304,7 +337,16 @@ export const GroupFlightFinder: React.FC<GroupFlightFinderProps> = ({
                         </div>
                         <p className="text-xs text-slate-500 mt-0.5">
                           {flight.airline} · {flight.flightNumber} ·{' '}
-                          {flight.tripType === 'oneway' ? 'One-Way' : 'Return'}
+                          {flight.tripType === 'oneway' ? 'One-Way' : 'Return'} ·{' '}
+                          <span
+                            className={`font-semibold ${
+                              flight.stopType === 'indirect'
+                                ? 'text-amber-700'
+                                : 'text-emerald-700'
+                            }`}
+                          >
+                            {flight.stopType === 'indirect' ? 'Indirect' : 'Direct'}
+                          </span>
                         </p>
                       </div>
                     </div>

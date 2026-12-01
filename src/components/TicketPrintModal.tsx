@@ -106,7 +106,9 @@ async function renderTicketToPngBlob(params: {
   pnrCode: string;
   seatNumber: number;
   totalSeats: number;
+  isHold: boolean;
   statusLabel: string;
+  passengerRowStatus: string;
   passenger: PassengerRow;
 }): Promise<Blob> {
   const width = 1240;
@@ -142,9 +144,15 @@ async function renderTicketToPngBlob(params: {
     }
   }
 
-  ctx.fillStyle = '#1d4ed8';
+  ctx.fillStyle = params.isHold ? '#b45309' : '#1d4ed8';
   ctx.font = 'bold 15px sans-serif';
-  ctx.fillText('ELECTRONIC TICKET & SEAT CONFIRMATION', leftTextX, y);
+  ctx.fillText(
+    params.isHold
+      ? 'ELECTRONIC TICKET & SEAT HOLD'
+      : 'ELECTRONIC TICKET & SEAT CONFIRMATION',
+    leftTextX,
+    y
+  );
 
   y += 36;
   ctx.fillStyle = '#0f172a';
@@ -212,13 +220,21 @@ async function renderTicketToPngBlob(params: {
 
   const colW = innerW / 3;
   const metaItems = [
-    { label: 'PNR NUMBER', value: params.pnrCode || 'CONFIRMED', color: '#1e40af' },
+    {
+      label: 'PNR NUMBER',
+      value: params.pnrCode || (params.isHold ? 'ON HOLD' : 'CONFIRMED'),
+      color: params.isHold && !params.pnrCode ? '#b45309' : '#1e40af',
+    },
     {
       label: 'SEAT ALLOCATION',
       value: `Seat ${params.seatNumber} of ${params.totalSeats}`,
       color: '#0f172a',
     },
-    { label: 'BOOKING STATUS', value: params.statusLabel, color: '#047857' },
+    {
+      label: 'BOOKING STATUS',
+      value: params.statusLabel,
+      color: params.isHold ? '#b45309' : '#047857',
+    },
   ];
   metaItems.forEach((item, idx) => {
     const x = pad + 22 + idx * colW;
@@ -285,9 +301,9 @@ async function renderTicketToPngBlob(params: {
   ctx.fillText(params.passenger.extraInfo.trim() || '—', pad + 740, y + 32);
 
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#047857';
+  ctx.fillStyle = params.isHold ? '#b45309' : '#047857';
   ctx.font = 'bold 15px monospace';
-  ctx.fillText('CONFIRMED (HK)', width - pad - 18, y + 32);
+  ctx.fillText(params.passengerRowStatus, width - pad - 18, y + 32);
   ctx.textAlign = 'left';
 
   y += rowHeight + 28;
@@ -456,8 +472,14 @@ export const TicketPrintModal: React.FC<TicketPrintModalProps> = ({
     ? `${matchedFlight.departureTime} – ${matchedFlight.arrivalTime}`
     : 'As per airline schedule';
   const baggageText = matchedFlight?.baggage || 'As per group fare rules';
-  const tripLabel =
-    matchedFlight?.tripType === 'return' ? 'Return Group Ticket' : 'One-Way Group Ticket';
+  const stopLabel = matchedFlight?.stopType === 'indirect' ? 'Indirect' : 'Direct';
+  const tripLabel = `${
+    matchedFlight?.tripType === 'return' ? 'Return Group Ticket' : 'One-Way Group Ticket'
+  } · ${stopLabel}`;
+  const isHold = booking.status === 'pending';
+  const statusLabel = isHold ? 'HOLD' : 'CONFIRMED';
+  const pnrDisplay = booking.pnrCode || (isHold ? 'ON HOLD' : 'CONFIRMED');
+  const passengerRowStatus = isHold ? 'ON HOLD (HL)' : 'CONFIRMED (HK)';
 
   const handlePassengerChange = (field: keyof PassengerRow, value: string) => {
     setPassengers((prev) =>
@@ -532,10 +554,12 @@ export const TicketPrintModal: React.FC<TicketPrintModalProps> = ({
         departureDate: booking.departureDate,
         timingText,
         baggageText,
-        pnrCode: booking.pnrCode || 'CONFIRMED',
+        pnrCode: pnrDisplay,
         seatNumber: activeSeatNumber,
         totalSeats: maxConfirmedSeats,
-        statusLabel: booking.status === 'pnr_issued' ? 'PNR ISSUED' : 'CONFIRMED',
+        isHold,
+        statusLabel,
+        passengerRowStatus,
         passenger: activePassenger,
       });
       const url = URL.createObjectURL(blob);
@@ -579,7 +603,8 @@ export const TicketPrintModal: React.FC<TicketPrintModalProps> = ({
 
   const whatsappSummary = encodeURIComponent(
     `*${fixedAgencyName} — Seat ${activeSeatNumber} Ticket*\n` +
-      `PNR: ${booking.pnrCode || 'CONFIRMED'}\n` +
+      `Status: ${statusLabel}\n` +
+      `PNR: ${pnrDisplay}\n` +
       `Passenger: ${activePassenger.title} ${activePassenger.fullName || `Passenger ${activeSeatNumber}`}${
         activePassenger.passportNo
           ? ` (PP: ${activePassenger.passportNo.toUpperCase()})`
@@ -847,8 +872,14 @@ export const TicketPrintModal: React.FC<TicketPrintModalProps> = ({
                   />
                 )}
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-widest text-blue-700">
-                    Electronic Ticket &amp; Seat Confirmation
+                  <p
+                    className={`text-[11px] font-semibold uppercase tracking-widest ${
+                      isHold ? 'text-amber-700' : 'text-blue-700'
+                    }`}
+                  >
+                    {isHold
+                      ? 'Electronic Ticket & Seat Hold'
+                      : 'Electronic Ticket & Seat Confirmation'}
                   </p>
                   <h3 className="font-display text-xl sm:text-2xl font-bold text-slate-900 mt-0.5">
                     {fixedAgencyName}
@@ -884,8 +915,12 @@ export const TicketPrintModal: React.FC<TicketPrintModalProps> = ({
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                   PNR Number
                 </div>
-                <div className="font-mono-tabular font-bold text-blue-800 text-sm mt-0.5">
-                  {booking.pnrCode || 'CONFIRMED'}
+                <div
+                  className={`font-mono-tabular font-bold text-sm mt-0.5 ${
+                    isHold && !booking.pnrCode ? 'text-amber-700' : 'text-blue-800'
+                  }`}
+                >
+                  {pnrDisplay}
                 </div>
               </div>
               <div>
@@ -900,8 +935,14 @@ export const TicketPrintModal: React.FC<TicketPrintModalProps> = ({
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
                   Booking Status
                 </div>
-                <span className="inline-block mt-0.5 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 border border-emerald-300 rounded">
-                  {booking.status === 'pnr_issued' ? 'PNR ISSUED' : 'CONFIRMED'}
+                <span
+                  className={`inline-block mt-0.5 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider rounded border ${
+                    isHold
+                      ? 'text-amber-800 bg-amber-50 border-amber-300'
+                      : 'text-emerald-800 bg-emerald-50 border-emerald-300'
+                  }`}
+                >
+                  {statusLabel}
                 </span>
               </div>
             </div>
@@ -937,8 +978,12 @@ export const TicketPrintModal: React.FC<TicketPrintModalProps> = ({
                     <td className="py-3 px-4 text-slate-600">
                       {activePassenger.extraInfo.trim() || '—'}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono-tabular font-semibold text-emerald-700">
-                      CONFIRMED (HK)
+                    <td
+                      className={`py-3 px-4 text-right font-mono-tabular font-semibold ${
+                        isHold ? 'text-amber-700' : 'text-emerald-700'
+                      }`}
+                    >
+                      {passengerRowStatus}
                     </td>
                   </tr>
                 </tbody>
