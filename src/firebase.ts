@@ -3,8 +3,35 @@ import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
-const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+const AI_STUDIO_PROJECT_ID = 'gen-lang-client-0975238742';
+const hasCustomFirebaseEnv = Boolean(import.meta.env.VITE_FIREBASE_PROJECT_ID);
+
+const activeFirebaseConfig = hasCustomFirebaseEnv
+  ? {
+      apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+      authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+      projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+      storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+      messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+      appId: import.meta.env.VITE_FIREBASE_APP_ID,
+    }
+  : firebaseConfig;
+
+const rawDatabaseId = hasCustomFirebaseEnv
+  ? import.meta.env.VITE_FIREBASE_DATABASE_ID || ''
+  : firebaseConfig.firestoreDatabaseId || '';
+
+const activeDatabaseId =
+  activeFirebaseConfig.projectId === AI_STUDIO_PROJECT_ID
+    ? rawDatabaseId || undefined
+    : rawDatabaseId && !rawDatabaseId.startsWith('ai-studio-')
+      ? rawDatabaseId
+      : undefined;
+
+const app = initializeApp(activeFirebaseConfig);
+export const db = activeDatabaseId
+  ? getFirestore(app, activeDatabaseId)
+  : getFirestore(app);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 
