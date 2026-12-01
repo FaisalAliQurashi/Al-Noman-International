@@ -7,8 +7,10 @@ interface HeaderProps {
 }
 
 export const Header: React.FC<HeaderProps> = ({ onOpenPortal }) => {
-  const { user, isAdmin } = useFirebase();
+  const { user, isAdmin, myAgentProfile } = useFirebase();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const activeAgent = !isAdmin && myAgentProfile?.agencyName ? myAgentProfile : null;
 
   const portalLabel = !user
     ? 'Agent Portal'
@@ -25,13 +27,29 @@ export const Header: React.FC<HeaderProps> = ({ onOpenPortal }) => {
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-slate-200">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
-        {/* Zone 1: Single-line brand wordmark */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
+        {/* Zone 1: Brand wordmark (shows logged-in Agent logo, name & address) */}
         <a
           href="#top"
-          className="font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700 rounded-sm"
+          className="flex items-center gap-2.5 min-w-0 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700 rounded-sm"
         >
-          Al-Noman International
+          {activeAgent?.logoUrl && (
+            <img
+              src={activeAgent.logoUrl}
+              alt={`${activeAgent.agencyName} logo`}
+              className="w-9 h-9 rounded-lg object-contain border border-slate-200 bg-white p-0.5 shrink-0"
+            />
+          )}
+          <div className="min-w-0">
+            <span className="block font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900 whitespace-nowrap truncate max-w-[230px] sm:max-w-xs">
+              {activeAgent ? activeAgent.agencyName : 'Al-Naman Travels'}
+            </span>
+            {activeAgent && (activeAgent.address || activeAgent.city) && (
+              <span className="hidden sm:block text-[11px] font-medium text-slate-500 whitespace-nowrap truncate max-w-[260px]">
+                {activeAgent.address || activeAgent.city}
+              </span>
+            )}
+          </div>
         </a>
 
         {/* Zone 2: 4 clean single-line navigation links */}

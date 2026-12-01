@@ -47,6 +47,21 @@ service cloud.firestore {
       );
     }
 
+    function isValidAirline(data) {
+      return data.keys().hasAll([
+          'name', 'code', 'logoUrl', 'isActive', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'code', 'logoUrl', 'isActive', 'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 10
+        && data.logoUrl is string && data.logoUrl.size() <= 50000
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidFlight(data) {
       return data.keys().hasAll([
           'sector', 'airline', 'airlineCode', 'flightNumber',
@@ -89,7 +104,8 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'uid', 'email', 'agencyName', 'ownerName',
-          'phone', 'city', 'status', 'createdAt', 'updatedAt'
+          'phone', 'city', 'address', 'logoUrl', 'status',
+          'createdAt', 'updatedAt'
         ])
         && isValidId(data.uid)
         && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
@@ -97,6 +113,8 @@ service cloud.firestore {
         && data.ownerName is string && data.ownerName.size() >= 2 && data.ownerName.size() <= 100
         && data.phone is string && data.phone.size() >= 9 && data.phone.size() <= 30 && data.phone.matches('^[+\\d\\s-]{9,30}$')
         && data.city is string && data.city.size() >= 2 && data.city.size() <= 60
+        && (!('address' in data) || (data.address is string && data.address.size() <= 200))
+        && (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 50000))
         && data.status in ['pending', 'approved', 'suspended']
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -113,7 +131,9 @@ service cloud.firestore {
           'userId', 'userEmail', 'customerName', 'phone',
           'flightId', 'flightNumber', 'route', 'departureDate',
           'seatsRequested', 'farePkr', 'status', 'pnrCode',
-          'adminNote', 'createdAt', 'updatedAt'
+          'adminNote', 'passengerName', 'passportNumber',
+          'agentAgencyName', 'agentPhone', 'ticketRemarks',
+          'passengers', 'createdAt', 'updatedAt'
         ])
         && isValidId(data.userId)
         && data.userEmail is string && data.userEmail.size() >= 5 && data.userEmail.size() <= 120
@@ -128,6 +148,12 @@ service cloud.firestore {
         && data.status in ['pending', 'confirmed', 'pnr_issued', 'cancelled']
         && data.pnrCode is string && data.pnrCode.size() <= 30
         && data.adminNote is string && data.adminNote.size() <= 300
+        && (!('passengerName' in data) || (data.passengerName is string && data.passengerName.size() <= 120))
+        && (!('passportNumber' in data) || (data.passportNumber is string && data.passportNumber.size() <= 40))
+        && (!('agentAgencyName' in data) || (data.agentAgencyName is string && data.agentAgencyName.size() <= 120))
+        && (!('agentPhone' in data) || (data.agentPhone is string && data.agentPhone.size() <= 30))
+        && (!('ticketRemarks' in data) || (data.ticketRemarks is string && data.ticketRemarks.size() <= 300))
+        && (!('passengers' in data) || (data.passengers is list && data.passengers.size() <= 20 && (data.passengers.size() == 0 || (data.passengers[0] is string && data.passengers[0].size() <= 200))))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -210,6 +236,26 @@ service cloud.firestore {
       allow delete: if isValidId(flightId) && isAdmin();
     }
 
+    // 1a. Airlines Directory with Logos (Public Read, Admin Write)
+    match /airlines/{airlineId} {
+      allow get: if isValidId(airlineId);
+      allow list: if true;
+      allow create: if isValidId(airlineId)
+        && isAdmin()
+        && isValidAirline(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(airlineId)
+        && isAdmin()
+        && isValidAirline(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'code', 'logoUrl', 'isActive', 'updatedAt'
+        ]);
+      allow delete: if isValidId(airlineId) && isAdmin();
+    }
+
     // 1b. Umrah Packages Catalog (Public Read, Admin Write)
     match /umrahPackages/{packageId} {
       allow get: if isValidId(packageId);
@@ -254,14 +300,14 @@ service cloud.firestore {
           (
             isAdmin() &&
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'status', 'agencyName', 'ownerName', 'phone', 'city', 'updatedAt'
+              'status', 'agencyName', 'ownerName', 'phone', 'city', 'address', 'logoUrl', 'updatedAt'
             ])
           ) ||
           (
             isOwner(agentUid) &&
             incoming().status == existing().status &&
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'agencyName', 'ownerName', 'phone', 'city', 'updatedAt'
+              'agencyName', 'ownerName', 'phone', 'city', 'address', 'logoUrl', 'updatedAt'
             ])
           )
         );
@@ -294,7 +340,9 @@ service cloud.firestore {
           (
             isAdmin() &&
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'status', 'pnrCode', 'adminNote', 'updatedAt'
+              'status', 'pnrCode', 'adminNote', 'passengerName',
+              'passportNumber', 'agentAgencyName', 'agentPhone',
+              'ticketRemarks', 'passengers', 'updatedAt'
             ])
           ) ||
           (
@@ -302,6 +350,19 @@ service cloud.firestore {
             existing().status == 'pending' &&
             incoming().status == 'cancelled' &&
             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          (
+            isOwner(existing().userId) &&
+            existing().status in ['confirmed', 'pnr_issued'] &&
+            incoming().status == existing().status &&
+            incoming().pnrCode == existing().pnrCode &&
+            incoming().adminNote == existing().adminNote &&
+            incoming().seatsRequested == existing().seatsRequested &&
+            incoming().farePkr == existing().farePkr &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'passengerName', 'passportNumber', 'agentAgencyName',
+              'agentPhone', 'ticketRemarks', 'passengers', 'updatedAt'
+            ])
           )
         );
       allow delete: if isValidId(bookingId) && isAdmin();

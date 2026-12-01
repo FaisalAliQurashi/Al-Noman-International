@@ -34,8 +34,10 @@ import {
   handleFirestoreError,
 } from '../firebase';
 import {
+  AirlineItem,
   GROUP_FLIGHTS,
   GroupFlight,
+  POPULAR_AIRLINES,
   SectorCategory,
   TripType,
   UMRAH_PACKAGES,
@@ -49,6 +51,12 @@ export type AgentStatus = 'pending' | 'approved' | 'suspended';
 export interface FirestoreFlight extends GroupFlight {
   isActive: boolean;
 }
+
+export interface FirestoreAirline extends AirlineItem {
+  isActive: boolean;
+}
+
+export type NewAirlineInput = Omit<AirlineItem, 'id'>;
 
 export interface FirestoreUmrahPackage extends UmrahPackage {
   isActive: boolean;
@@ -71,6 +79,12 @@ export interface SeatBookingRecord {
   status: BookingStatus;
   pnrCode: string;
   adminNote: string;
+  passengerName?: string;
+  passportNumber?: string;
+  agentAgencyName?: string;
+  agentPhone?: string;
+  ticketRemarks?: string;
+  passengers?: string[];
 }
 
 export interface TravelInquiryRecord {
@@ -92,6 +106,8 @@ export interface AgentProfileRecord {
   ownerName: string;
   phone: string;
   city: string;
+  address?: string;
+  logoUrl?: string;
   status: AgentStatus;
 }
 
@@ -120,6 +136,9 @@ interface FirebaseContextValue {
   flights: FirestoreFlight[];
   isFlightsSeeded: boolean;
   loadingFlights: boolean;
+  airlines: FirestoreAirline[];
+  isAirlinesSeeded: boolean;
+  loadingAirlines: boolean;
   umrahPackages: FirestoreUmrahPackage[];
   isUmrahSeeded: boolean;
   loadingUmrah: boolean;
@@ -138,6 +157,13 @@ interface FirebaseContextValue {
     updates: Partial<Pick<FirestoreFlight, 'seatsAvailable' | 'farePkr' | 'isActive'>>
   ) => Promise<void>;
   deleteFlight: (flightId: string) => Promise<void>;
+  seedStarterAirlines: () => Promise<void>;
+  createAirline: (input: NewAirlineInput) => Promise<void>;
+  updateAirline: (
+    airlineId: string,
+    updates: Partial<Omit<FirestoreAirline, 'id'>>
+  ) => Promise<void>;
+  deleteAirline: (airlineId: string) => Promise<void>;
   seedStarterUmrahPackages: () => Promise<void>;
   createUmrahPackage: (input: NewUmrahPackageInput) => Promise<void>;
   updateUmrahPackage: (
@@ -151,6 +177,17 @@ interface FirebaseContextValue {
     phone: string;
     seatsRequested: number;
   }) => Promise<string>;
+  saveBookingPassengerDetails: (
+    bookingId: string,
+    details: {
+      passengerName: string;
+      passportNumber: string;
+      agentAgencyName: string;
+      agentPhone: string;
+      ticketRemarks: string;
+      passengers: string[];
+    }
+  ) => Promise<void>;
   cancelMyBooking: (bookingId: string) => Promise<void>;
   updateBookingByAdmin: (
     bookingId: string,
@@ -172,6 +209,8 @@ interface FirebaseContextValue {
     ownerName: string;
     phone: string;
     city: string;
+    address?: string;
+    logoUrl?: string;
   }) => Promise<void>;
   updateAgentStatusByAdmin: (agentUid: string, status: AgentStatus) => Promise<void>;
   deleteAgent: (agentUid: string) => Promise<void>;
@@ -194,6 +233,9 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const [firestoreFlights, setFirestoreFlights] = useState<FirestoreFlight[]>([]);
   const [loadingFlights, setLoadingFlights] = useState(true);
+
+  const [firestoreAirlines, setFirestoreAirlines] = useState<FirestoreAirline[]>([]);
+  const [loadingAirlines, setLoadingAirlines] = useState(true);
 
   const [firestoreUmrah, setFirestoreUmrah] = useState<FirestoreUmrahPackage[]>([]);
   const [loadingUmrah, setLoadingUmrah] = useState(true);
@@ -274,6 +316,33 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
     return () => unsub();
   }, []);
 
+  // Public Airlines listener
+  useEffect(() => {
+    const q = query(collection(db, 'airlines'), orderBy('name', 'asc'));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list: FirestoreAirline[] = snap.docs.map((d) => {
+          const data = d.data();
+          return {
+            id: d.id,
+            name: data.name,
+            code: data.code,
+            logoUrl: data.logoUrl || '',
+            isActive: Boolean(data.isActive ?? true),
+          };
+        });
+        setFirestoreAirlines(list);
+        setLoadingAirlines(false);
+      },
+      (error) => {
+        setLoadingAirlines(false);
+        handleFirestoreError(error, OperationType.LIST, 'airlines');
+      }
+    );
+    return () => unsub();
+  }, []);
+
   // Public Umrah Packages listener
   useEffect(() => {
     const q = query(collection(db, 'umrahPackages'), orderBy('pricePkr', 'asc'));
@@ -340,6 +409,12 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
               status: data.status,
               pnrCode: data.pnrCode || '',
               adminNote: data.adminNote || '',
+              passengerName: data.passengerName || '',
+              passportNumber: data.passportNumber || '',
+              agentAgencyName: data.agentAgencyName || '',
+              agentPhone: data.agentPhone || '',
+              ticketRemarks: data.ticketRemarks || '',
+              passengers: Array.isArray(data.passengers) ? data.passengers : [],
             };
           })
         );
@@ -390,6 +465,8 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
             ownerName: data.ownerName,
             phone: data.phone,
             city: data.city,
+            address: data.address || '',
+            logoUrl: data.logoUrl || '',
             status: data.status,
           });
         } else {
@@ -438,6 +515,12 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
               status: data.status,
               pnrCode: data.pnrCode || '',
               adminNote: data.adminNote || '',
+              passengerName: data.passengerName || '',
+              passportNumber: data.passportNumber || '',
+              agentAgencyName: data.agentAgencyName || '',
+              agentPhone: data.agentPhone || '',
+              ticketRemarks: data.ticketRemarks || '',
+              passengers: Array.isArray(data.passengers) ? data.passengers : [],
             };
           })
         );
@@ -481,6 +564,8 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
               ownerName: data.ownerName,
               phone: data.phone,
               city: data.city,
+              address: data.address || '',
+              logoUrl: data.logoUrl || '',
               status: data.status,
             };
           })
@@ -719,10 +804,87 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   }, []);
 
+  const seedStarterAirlines = useCallback(async () => {
+    if (!auth.currentUser) throw new Error('Sign in required.');
+    for (const airline of POPULAR_AIRLINES) {
+      try {
+        await setDoc(doc(db, 'airlines', airline.id), {
+          name: sanitizeText(airline.name, 80),
+          code: sanitizeText(airline.code.toUpperCase(), 10),
+          logoUrl: sanitizeText(airline.logoUrl, 50000),
+          isActive: true,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `airlines/${airline.id}`);
+      }
+    }
+  }, []);
+
+  // Auto-seed starter airlines on first Admin visit if database is empty
+  useEffect(() => {
+    if (authReady && isAdmin && !loadingAirlines && firestoreAirlines.length === 0) {
+      void seedStarterAirlines();
+    }
+  }, [authReady, isAdmin, loadingAirlines, firestoreAirlines.length, seedStarterAirlines]);
+
+  const createAirline = useCallback(async (input: NewAirlineInput) => {
+    const cleanId = `an-airline-${Date.now()}`;
+    const cleanName = sanitizeText(input.name, 80);
+    const cleanCode = sanitizeText(input.code.toUpperCase(), 10);
+    try {
+      await setDoc(doc(db, 'airlines', cleanId), {
+        name: cleanName,
+        code: cleanCode.length >= 2 ? cleanCode : cleanName.slice(0, 2).toUpperCase(),
+        logoUrl: sanitizeText(input.logoUrl, 50000),
+        isActive: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, `airlines/${cleanId}`);
+    }
+  }, []);
+
+  const updateAirline = useCallback(
+    async (
+      airlineId: string,
+      updates: Partial<Omit<FirestoreAirline, 'id'>>
+    ) => {
+      try {
+        const payload: Record<string, unknown> = {
+          updatedAt: serverTimestamp(),
+        };
+        if (updates.name !== undefined) payload.name = sanitizeText(updates.name, 80);
+        if (updates.code !== undefined) payload.code = sanitizeText(updates.code.toUpperCase(), 10);
+        if (updates.logoUrl !== undefined) payload.logoUrl = sanitizeText(updates.logoUrl, 50000);
+        if (updates.isActive !== undefined) payload.isActive = Boolean(updates.isActive);
+        await updateDoc(doc(db, 'airlines', airlineId), payload);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `airlines/${airlineId}`);
+      }
+    },
+    []
+  );
+
+  const deleteAirline = useCallback(async (airlineId: string) => {
+    try {
+      await deleteDoc(doc(db, 'airlines', airlineId));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `airlines/${airlineId}`);
+    }
+  }, []);
+
   const isFlightsSeeded = firestoreFlights.length > 0;
   const displayedFlights: FirestoreFlight[] = isFlightsSeeded
     ? firestoreFlights
     : GROUP_FLIGHTS.map((f) => ({ ...f, isActive: true }));
+
+  const isAirlinesSeeded = firestoreAirlines.length > 0;
+  const displayedAirlines: FirestoreAirline[] = isAirlinesSeeded
+    ? firestoreAirlines
+    : POPULAR_AIRLINES.map((a) => ({ ...a, isActive: true }));
 
   const isUmrahSeeded = firestoreUmrah.length > 0;
   const displayedUmrah: FirestoreUmrahPackage[] = isUmrahSeeded
@@ -800,6 +962,39 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
       }
     },
     [isFlightsSeeded]
+  );
+
+  const saveBookingPassengerDetails = useCallback(
+    async (
+      bookingId: string,
+      details: {
+        passengerName: string;
+        passportNumber: string;
+        agentAgencyName: string;
+        agentPhone: string;
+        ticketRemarks: string;
+        passengers: string[];
+      }
+    ) => {
+      try {
+        const cleanPassengers = details.passengers
+          .map((item) => sanitizeText(item, 200))
+          .filter(Boolean)
+          .slice(0, 20);
+        await updateDoc(doc(db, 'bookings', bookingId), {
+          passengerName: sanitizeText(details.passengerName, 120),
+          passportNumber: sanitizeText(details.passportNumber.toUpperCase(), 40),
+          agentAgencyName: sanitizeText(details.agentAgencyName, 120),
+          agentPhone: sanitizePhone(details.agentPhone),
+          ticketRemarks: sanitizeText(details.ticketRemarks, 300),
+          passengers: cleanPassengers,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `bookings/${bookingId}`);
+      }
+    },
+    []
   );
 
   const cancelMyBooking = useCallback(async (bookingId: string) => {
@@ -893,11 +1088,15 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
       ownerName,
       phone,
       city,
+      address = '',
+      logoUrl = '',
     }: {
       agencyName: string;
       ownerName: string;
       phone: string;
       city: string;
+      address?: string;
+      logoUrl?: string;
     }) => {
       const currentUser = auth.currentUser;
       if (!currentUser || !currentUser.emailVerified) {
@@ -912,6 +1111,8 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
             ownerName: sanitizeText(ownerName, 100),
             phone: sanitizePhone(phone),
             city: sanitizeText(city, 60),
+            address: sanitizeText(address, 200),
+            logoUrl: sanitizeText(logoUrl, 50000),
             updatedAt: serverTimestamp(),
           });
         } else {
@@ -922,6 +1123,8 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
             ownerName: sanitizeText(ownerName, 100),
             phone: sanitizePhone(phone),
             city: sanitizeText(city, 60),
+            address: sanitizeText(address, 200),
+            logoUrl: sanitizeText(logoUrl, 50000),
             status: 'pending',
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
@@ -977,6 +1180,9 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
         flights: displayedFlights.filter((f) => f.isActive || isAdmin),
         isFlightsSeeded,
         loadingFlights,
+        airlines: displayedAirlines.filter((a) => a.isActive || isAdmin),
+        isAirlinesSeeded,
+        loadingAirlines,
         umrahPackages: displayedUmrah.filter((p) => p.isActive || isAdmin),
         isUmrahSeeded,
         loadingUmrah,
@@ -992,11 +1198,16 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
         createFlight,
         updateFlightInventory,
         deleteFlight,
+        seedStarterAirlines,
+        createAirline,
+        updateAirline,
+        deleteAirline,
         seedStarterUmrahPackages,
         createUmrahPackage,
         updateUmrahPackage,
         deleteUmrahPackage,
         createSeatBooking,
+        saveBookingPassengerDetails,
         cancelMyBooking,
         updateBookingByAdmin,
         deleteBooking,

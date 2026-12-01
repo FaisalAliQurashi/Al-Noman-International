@@ -10,7 +10,8 @@ interface ContactOfficesSectionProps {
 export const ContactOfficesSection: React.FC<ContactOfficesSectionProps> = ({
   prefilledSubject,
 }) => {
-  const { user, signInWithGoogle, createInquiry } = useFirebase();
+  const { user, isAdmin, myAgentProfile, signInWithGoogle, createInquiry } = useFirebase();
+  const activeAgent = !isAdmin && myAgentProfile?.agencyName ? myAgentProfile : null;
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -71,7 +72,7 @@ export const ContactOfficesSection: React.FC<ContactOfficesSectionProps> = ({
       return;
     }
 
-    const waText = `Assalam-o-Alaikum Al-Noman International - Name: ${name.trim()}, Phone: ${phone.trim()}, Service: ${serviceType}, Details: ${message.trim()}`;
+    const waText = `Assalam-o-Alaikum Al-Naman Travels - Name: ${name.trim()}, Phone: ${phone.trim()}, Service: ${serviceType}, Details: ${message.trim()}`;
 
     if (!user) {
       try {
@@ -138,7 +139,7 @@ export const ContactOfficesSection: React.FC<ContactOfficesSectionProps> = ({
                 24/7 Support &amp; Office
               </p>
               <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-                Contact {AGENCY_CONTACT.name} anytime
+                Contact {activeAgent ? activeAgent.agencyName : AGENCY_CONTACT.name} anytime
               </h2>
               <p className="mt-2 text-sm sm:text-base text-slate-600 leading-relaxed">
                 Visit our Haroonabad office or message us directly on WhatsApp for group fares, Umrah quotes, Saudi/UAE visas, and partner agent registration.
@@ -146,35 +147,56 @@ export const ContactOfficesSection: React.FC<ContactOfficesSectionProps> = ({
             </div>
 
             <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-              <div>
-                <h3 className="font-display font-bold text-lg text-slate-900">
-                  {AGENCY_CONTACT.name}
-                </h3>
-                <p className="text-xs text-slate-500">Haroonabad Head Office</p>
+              <div className="flex items-center gap-3">
+                {activeAgent?.logoUrl && (
+                  <img
+                    src={activeAgent.logoUrl}
+                    alt={`${activeAgent.agencyName} logo`}
+                    className="w-12 h-12 rounded-lg object-contain border border-slate-200 bg-white p-1 shrink-0"
+                  />
+                )}
+                <div>
+                  <h3 className="font-display font-bold text-lg text-slate-900">
+                    {activeAgent ? activeAgent.agencyName : AGENCY_CONTACT.name}
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    {activeAgent
+                      ? `${activeAgent.city || 'Partner Agency'} · B2B Partner Office`
+                      : 'Haroonabad Head Office'}
+                  </p>
+                </div>
               </div>
 
               <div className="flex items-start gap-2.5 text-sm text-slate-700">
                 <MapPin className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-                <span>{AGENCY_CONTACT.address}</span>
+                <span>
+                  {activeAgent
+                    ? activeAgent.address || activeAgent.city
+                    : AGENCY_CONTACT.address}
+                </span>
               </div>
 
               <div className="flex items-start gap-2.5 text-sm text-slate-700">
                 <Phone className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                 <a
-                  href={`tel:${AGENCY_CONTACT.phoneHref}`}
+                  href={`tel:${
+                    activeAgent
+                      ? activeAgent.phone.replace(/[^\d+]/g, '')
+                      : AGENCY_CONTACT.phoneHref
+                  }`}
                   className="font-mono-tabular text-blue-700 hover:underline font-semibold"
                 >
-                  {AGENCY_CONTACT.phoneDisplay}
+                  {activeAgent ? activeAgent.phone : AGENCY_CONTACT.phoneDisplay}
                 </a>
               </div>
 
               <div className="flex items-start gap-2.5 text-sm text-slate-700">
                 <Mail className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                 <a
-                  href={`mailto:${AGENCY_CONTACT.email}`}
+                  href={`mailto:${activeAgent ? activeAgent.email : AGENCY_CONTACT.email}`}
                   className="text-slate-900 hover:text-blue-700 font-medium break-all"
                 >
-                  {AGENCY_CONTACT.email}
+                  {activeAgent ? activeAgent.email : AGENCY_CONTACT.email}
                 </a>
               </div>
 
@@ -186,7 +208,7 @@ export const ContactOfficesSection: React.FC<ContactOfficesSectionProps> = ({
               <div className="pt-2">
                 <a
                   href={`${AGENCY_CONTACT.whatsappUrl}?text=${encodeURIComponent(
-                    'Assalam-o-Alaikum Al-Noman International, I would like information about flights, Umrah, or visa services.'
+                    'Assalam-o-Alaikum Al-Naman Travels, I would like information about flights, Umrah, or visa services.'
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -217,7 +239,7 @@ export const ContactOfficesSection: React.FC<ContactOfficesSectionProps> = ({
                   <div className="text-sm text-emerald-950">
                     <p className="font-semibold">Inquiry Saved — Reference {submittedRef}</p>
                     <p className="mt-1">
-                      Your inquiry is now logged in Al-Noman International&apos;s database. You can track replies in My Portal or forward it to WhatsApp now.
+                      Your inquiry is now logged in Al-Naman Travels&apos; database. You can track replies in My Portal or forward it to WhatsApp now.
                     </p>
                   </div>
                 </div>
@@ -344,7 +366,7 @@ export const ContactOfficesSection: React.FC<ContactOfficesSectionProps> = ({
 
                   <a
                     href={`${AGENCY_CONTACT.whatsappUrl}?text=${encodeURIComponent(
-                      `Assalam-o-Alaikum Al-Noman International (${serviceType}): ${message.trim() || 'I need travel assistance.'}`
+                      `Assalam-o-Alaikum Al-Naman Travels (${serviceType}): ${message.trim() || 'I need travel assistance.'}`
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"

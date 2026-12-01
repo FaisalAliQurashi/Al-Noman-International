@@ -14,14 +14,17 @@ import { Header } from './components/Header';
 import { PackagesExplorer } from './components/PackagesExplorer';
 import { PortalDashboardModal } from './components/PortalDashboardModal';
 import { ServicesSection } from './components/ServicesSection';
-import { FirestoreFlight } from './context/FirebaseContext';
+import { FirestoreFlight, useFirebase } from './context/FirebaseContext';
 import { AGENCY_CONTACT } from './data/travelData';
 
 export default function App() {
+  const { isAdmin, myAgentProfile } = useFirebase();
   const [portalOpen, setPortalOpen] = useState(false);
   const [selectedFlight, setSelectedFlight] = useState<FirestoreFlight | null>(null);
   const [prefilledSubject, setPrefilledSubject] = useState('');
   const [heroImageError, setHeroImageError] = useState(false);
+
+  const activeAgent = !isAdmin && myAgentProfile?.agencyName ? myAgentProfile : null;
 
   const handleOpenPortal = () => {
     setSelectedFlight(null);
@@ -68,9 +71,20 @@ export default function App() {
 
           <div className="relative max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-20 sm:py-28 lg:py-32">
             <div className="max-w-2xl space-y-6">
-              <p className="text-xs sm:text-sm font-medium text-blue-200 tracking-wide">
-                Al-Noman International · Haroonabad · 24/7 B2B &amp; Family Travel Desk
-              </p>
+              <div className="flex items-center gap-3">
+                {activeAgent?.logoUrl && (
+                  <img
+                    src={activeAgent.logoUrl}
+                    alt={`${activeAgent.agencyName} logo`}
+                    className="w-10 h-10 rounded-lg object-contain bg-white p-1 shrink-0"
+                  />
+                )}
+                <p className="text-xs sm:text-sm font-medium text-blue-200 tracking-wide">
+                  {activeAgent
+                    ? `${activeAgent.agencyName} · ${activeAgent.address || activeAgent.city} · 24/7 B2B Partner Desk`
+                    : 'Al-Naman Travels · Haroonabad · 24/7 B2B & Family Travel Desk'}
+                </p>
+              </div>
 
               <h1
                 className="font-display font-bold tracking-tight text-white text-balance leading-[1.12]"
@@ -94,7 +108,7 @@ export default function App() {
 
                 <a
                   href={`${AGENCY_CONTACT.whatsappUrl}?text=${encodeURIComponent(
-                    'Assalam-o-Alaikum Al-Noman International, I would like to inquire about tickets, Umrah, or visa services.'
+                    'Assalam-o-Alaikum Al-Naman Travels, I would like to inquire about tickets, Umrah, or visa services.'
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"

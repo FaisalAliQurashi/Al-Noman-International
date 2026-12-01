@@ -49,7 +49,7 @@ export const ServicesSection: React.FC = () => {
             Trusted by travel agents and families across Pakistan, 24/7
           </h2>
           <p className="mt-3 text-base text-slate-600 leading-relaxed">
-            Al-Noman International handles airline group tickets, Umrah packages, Saudi Arabia and UAE visas, GAMCA/Etimad appointments, hotel bookings, and travel insurance under one roof.
+            Al-Naman Travels handles airline group tickets, Umrah packages, Saudi Arabia and UAE visas, GAMCA/Etimad appointments, hotel bookings, and travel insurance under one roof.
           </p>
         </div>
 

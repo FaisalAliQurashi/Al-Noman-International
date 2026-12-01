@@ -41,8 +41,30 @@ export interface TravelServiceItem {
   requirements: string;
 }
 
+export interface AirlineItem {
+  id: string;
+  name: string;
+  code: string;
+  logoUrl: string;
+}
+
+export const POPULAR_AIRLINES: AirlineItem[] = [
+  { id: 'airline-pk', name: 'Pakistan International Airlines', code: 'PK', logoUrl: '' },
+  { id: 'airline-sv', name: 'Saudia Airlines', code: 'SV', logoUrl: '' },
+  { id: 'airline-er', name: 'SereneAir', code: 'ER', logoUrl: '' },
+  { id: 'airline-pa', name: 'Airblue', code: 'PA', logoUrl: '' },
+  { id: 'airline-pf', name: 'AirSial', code: 'PF', logoUrl: '' },
+  { id: 'airline-ek', name: 'Emirates', code: 'EK', logoUrl: '' },
+  { id: 'airline-fz', name: 'flydubai', code: 'FZ', logoUrl: '' },
+  { id: 'airline-xy', name: 'flynas', code: 'XY', logoUrl: '' },
+  { id: 'airline-ov', name: 'SalamAir', code: 'OV', logoUrl: '' },
+  { id: 'airline-gf', name: 'Gulf Air', code: 'GF', logoUrl: '' },
+  { id: 'airline-qr', name: 'Qatar Airways', code: 'QR', logoUrl: '' },
+  { id: 'airline-ba', name: 'British Airways', code: 'BA', logoUrl: '' },
+];
+
 export const AGENCY_CONTACT = {
-  name: 'Al-Noman International',
+  name: 'Al-Naman Travels',
   address: 'Near Nazrana Cinema, Old NADRA Office Wala Bazar, Haroonabad, 62100',
   phoneDisplay: '+92 308 2182010',
   phoneHref: '+923082182010',

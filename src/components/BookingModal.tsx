@@ -71,7 +71,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         seatsRequested: Number(seatsCount),
       });
 
-      const msg = `Assalam-o-Alaikum Al-Noman International, Seat Hold Request (Ref: ${docId}): ${seatsCount} seat(s) on ${selectedFlight.flightNumber} (${selectedFlight.originCode} to ${selectedFlight.destinationCode}) on ${selectedFlight.departureDate}. Name: ${passengerName.trim()}, Phone: ${phone.trim()}.`;
+      const msg = `Assalam-o-Alaikum Al-Naman Travels, Seat Hold Request (Ref: ${docId}): ${seatsCount} seat(s) on ${selectedFlight.flightNumber} (${selectedFlight.originCode} to ${selectedFlight.destinationCode}) on ${selectedFlight.departureDate}. Name: ${passengerName.trim()}, Phone: ${phone.trim()}.`;
       setWhatsappMsg(msg);
       setConfirmationRef(
         `Seat hold saved to your portal (Reference: ${docId}). Our 24/7 Haroonabad desk will review and issue your PNR.`
@@ -85,7 +85,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     }
   };
 
-  const quickWhatsAppText = `Assalam-o-Alaikum Al-Noman International, I want to hold ${seatsCount} seat(s) on ${selectedFlight.flightNumber} (${selectedFlight.originCode} to ${selectedFlight.destinationCode}) departing ${selectedFlight.departureDate} (PKR ${selectedFlight.farePkr.toLocaleString()}).`;
+  const quickWhatsAppText = `Assalam-o-Alaikum Al-Naman Travels, I want to hold ${seatsCount} seat(s) on ${selectedFlight.flightNumber} (${selectedFlight.originCode} to ${selectedFlight.destinationCode}) departing ${selectedFlight.departureDate} (PKR ${selectedFlight.farePkr.toLocaleString()}).`;
 
   return (
     <div

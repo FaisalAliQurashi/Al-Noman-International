@@ -1,11 +1,11 @@
 # Security Specification — Al-Noman International
 
 ## 1. Data Invariants
-1. **Public Catalog vs. Private PII**: `/flights` and `/umrahPackages` contain zero PII and are publicly readable (`get`, `list`) while writes are strictly limited to verified administrators. All collections containing emails, phones, or user identities (`/agents`, `/bookings`, `/inquiries`, `/admins`) deny unauthenticated reads and enforce owner-or-admin isolation.
+1. **Public Catalog vs. Private PII**: `/flights`, `/airlines`, and `/umrahPackages` contain zero PII and are publicly readable (`get`, `list`) while writes are strictly limited to verified administrators. All collections containing emails, phones, or user identities (`/agents`, `/bookings`, `/inquiries`, `/admins`) deny unauthenticated reads and enforce owner-or-admin isolation.
 2. **Referential Integrity on Seat Holds**: A document in `/bookings` cannot be created unless `flightId` exists in `/flights` (`exists(...)`), `userId == request.auth.uid`, and `status == 'pending'`.
 3. **No Self-Assigned Approval or Privilege Escalation**: Users creating `/agents/{uid}` can only create their own document (`uid == request.auth.uid`) with `status == 'pending'`. Only verified administrators can set `status` to `'approved'` or `'suspended'`, or issue `pnrCode` / `confirmed` / `pnr_issued` states on `/bookings`.
 4. **Immutable Ownership & Server Timestamps**: `userId`, `uid`, `userEmail`, and `createdAt` cannot be modified after creation. `createdAt` and `updatedAt` must strictly equal `request.time`.
-5. **Terminal State Locking**: Once a booking reaches `'cancelled'` or `'pnr_issued'`, non-admin users cannot modify it.
+5. **Terminal State Locking & Controlled Passenger Ticket Entry**: Once a booking reaches `'cancelled'`, non-admin users cannot modify it. Once Admin confirms a seat (`'confirmed'` or `'pnr_issued'`), the booking owner/agent may only fill/update passenger ticket issuance fields (`passengerName`, `passportNumber`, `passengers`, `agentAgencyName`, `agentPhone`, `ticketRemarks`) without altering `status`, `pnrCode`, `seatsRequested`, or `farePkr`.
 
 ## 2. The "Dirty Dozen" Adversarial Payloads (All Must Return PERMISSION_DENIED)
 1. **Unverified Email Spoofing on Admin**: Authenticated user with `email: 'faisalali87654321@gmail.com'` and `email_verified: false` attempts `create` on `/flights/flight-1`.

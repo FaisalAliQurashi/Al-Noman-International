@@ -72,7 +72,7 @@ export const DIRTY_DOZEN_CASES: SecurityTestCase[] = [
     id: 'DD-09',
     collection: '/bookings/b-1',
     operation: 'update',
-    description: 'Non-admin modifying booking after terminal state pnr_issued',
+    description: 'Non-admin modifying status, pnrCode, or seatsRequested after booking is confirmed or cancelled',
     expected: 'PERMISSION_DENIED',
   },
   {

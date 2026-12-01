@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
+  ImagePlus,
   LogOut,
   MessageCircle,
   Plus,
+  Printer,
   Trash2,
   X,
 } from 'lucide-react';
@@ -12,10 +14,14 @@ import {
   AgentStatus,
   BookingStatus,
   InquiryStatus,
+  NewAirlineInput,
   NewFlightInput,
   NewUmrahPackageInput,
+  SeatBookingRecord,
   useFirebase,
 } from '../context/FirebaseContext';
+import { AirlineLogo } from './AirlineLogo';
+import { TicketPrintModal } from './TicketPrintModal';
 
 interface PortalDashboardModalProps {
   open: boolean;
@@ -27,10 +33,53 @@ type PortalSectionTab =
   | 'my_inquiries'
   | 'agent_profile'
   | 'admin_flights'
+  | 'admin_airlines'
   | 'admin_umrah'
   | 'admin_bookings'
   | 'admin_inquiries'
   | 'admin_agents';
+
+async function resizeLogoFile(file: File): Promise<string> {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('Please choose a valid PNG, JPG, WebP, or SVG image file.');
+  }
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Could not read the selected image file.'));
+      el.src = objectUrl;
+    });
+
+    const maxSide = 144;
+    const scale = Math.min(1, maxSide / Math.max(img.width || maxSide, img.height || maxSide));
+    const width = Math.max(24, Math.round((img.width || maxSide) * scale));
+    const height = Math.max(24, Math.round((img.height || maxSide) * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Image processing is unavailable in this browser.');
+    ctx.clearRect(0, 0, width, height);
+    ctx.drawImage(img, 0, 0, width, height);
+
+    let dataUrl = canvas.toDataURL('image/png');
+    if (dataUrl.length > 48000) {
+      dataUrl = canvas.toDataURL('image/webp', 0.85);
+    }
+    if (dataUrl.length > 48000) {
+      dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+    }
+    if (dataUrl.length > 48000) {
+      throw new Error('Logo image is still too large after compression. Please choose a smaller logo or paste an image URL.');
+    }
+    return dataUrl;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
 
 const STATUS_TEXT: Record<string, string> = {
   pending: 'Pending Review',
@@ -53,6 +102,8 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
     isAdmin,
     flights,
     isFlightsSeeded,
+    airlines,
+    isAirlinesSeeded,
     umrahPackages,
     isUmrahSeeded,
     myBookings,
@@ -67,6 +118,10 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
     createFlight,
     updateFlightInventory,
     deleteFlight,
+    seedStarterAirlines,
+    createAirline,
+    updateAirline,
+    deleteAirline,
     seedStarterUmrahPackages,
     createUmrahPackage,
     updateUmrahPackage,
@@ -83,12 +138,15 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
   const [activeTab, setActiveTab] = useState<PortalSectionTab>('my_bookings');
   const [authError, setAuthError] = useState('');
   const [actionNotice, setActionNotice] = useState('');
+  const [printingBooking, setPrintingBooking] = useState<SeatBookingRecord | null>(null);
 
   // Partner agency form state
   const [agencyName, setAgencyName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [agentPhone, setAgentPhone] = useState('');
   const [agentCity, setAgentCity] = useState('');
+  const [agentAddress, setAgentAddress] = useState('');
+  const [agentLogoUrl, setAgentLogoUrl] = useState('');
   const [savingAgent, setSavingAgent] = useState(false);
 
   // Add new flight state (Admin)
@@ -111,6 +169,14 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
     farePkr: 95000,
   });
 
+  // Add new airline state (Admin)
+  const [showAddAirline, setShowAddAirline] = useState(false);
+  const [newAirline, setNewAirline] = useState<NewAirlineInput>({
+    name: '',
+    code: '',
+    logoUrl: '',
+  });
+
   // Add new Umrah package state (Admin)
   const [showAddUmrah, setShowAddUmrah] = useState(false);
   const [newUmrah, setNewUmrah] = useState<NewUmrahPackageInput>({
@@ -124,7 +190,7 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
     pricePkr: 225000,
   });
 
-  // Local draft edits for Admin bookings/inquiries/flights/umrah
+  // Local draft edits for Admin bookings/inquiries/flights/airlines/umrah
   const [bookingDrafts, setBookingDrafts] = useState<
     Record<string, { status: BookingStatus; pnrCode: string; adminNote: string }>
   >({});
@@ -133,6 +199,9 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
   >({});
   const [flightDrafts, setFlightDrafts] = useState<
     Record<string, { seatsAvailable: number; farePkr: number }>
+  >({});
+  const [airlineDrafts, setAirlineDrafts] = useState<
+    Record<string, NewAirlineInput>
   >({});
   const [umrahDrafts, setUmrahDrafts] = useState<
     Record<string, NewUmrahPackageInput>
@@ -154,6 +223,8 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
       setOwnerName(myAgentProfile.ownerName);
       setAgentPhone(myAgentProfile.phone);
       setAgentCity(myAgentProfile.city);
+      setAgentAddress(myAgentProfile.address || '');
+      setAgentLogoUrl(myAgentProfile.logoUrl || '');
     } else if (user) {
       setOwnerName(user.displayName || '');
     }
@@ -161,11 +232,11 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
 
   useEffect(() => {
     const onEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && !printingBooking) onClose();
     };
     if (open) window.addEventListener('keydown', onEsc);
     return () => window.removeEventListener('keydown', onEsc);
-  }, [open, onClose]);
+  }, [open, onClose, printingBooking]);
 
   if (!open) return null;
 
@@ -178,6 +249,20 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
         err instanceof Error
           ? err.message
           : 'Google sign-in was cancelled or blocked.'
+      );
+    }
+  };
+
+  const handleAgentLogoFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAuthError('');
+    try {
+      const compressed = await resizeLogoFile(file);
+      setAgentLogoUrl(compressed);
+    } catch (err) {
+      setAuthError(
+        err instanceof Error ? err.message : 'Could not process agency logo image.'
       );
     }
   };
@@ -204,8 +289,12 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
         ownerName,
         phone: agentPhone,
         city: agentCity,
+        address: agentAddress,
+        logoUrl: agentLogoUrl,
       });
-      setActionNotice('Partner agency profile saved to database.');
+      setActionNotice(
+        'Partner agency profile, logo & address saved. Your branding now appears across the site and ticket prints.'
+      );
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Unable to save profile.');
     } finally {
@@ -277,12 +366,43 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
     }
   };
 
+  const handleCreateAirline = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    setActionNotice('');
+    if (newAirline.name.trim().length < 2 || newAirline.code.trim().length < 2) {
+      setAuthError('Please enter Airline Name and at least a 2-letter IATA Code (e.g. SV, PK, ER).');
+      return;
+    }
+    try {
+      await createAirline(newAirline);
+      setShowAddAirline(false);
+      setActionNotice(`Added airline "${newAirline.name.trim()}" (${newAirline.code.toUpperCase()}) with logo.`);
+      setNewAirline({ name: '', code: '', logoUrl: '' });
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Failed to add airline.');
+    }
+  };
+
+  const handleNewAirlineFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAuthError('');
+    try {
+      const compressed = await resizeLogoFile(file);
+      setNewAirline((prev) => ({ ...prev, logoUrl: compressed }));
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Could not process airline logo image.');
+    }
+  };
+
   return (
+    <>
     <div
       role="dialog"
       aria-modal="true"
       aria-labelledby="portal-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/65 backdrop-blur-xs"
+      className="no-print fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/65 backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -296,8 +416,8 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
               className="font-display text-lg font-bold text-slate-900"
             >
               {isAdmin
-                ? 'Al-Noman Admin & Agent Dashboard'
-                : 'Al-Noman Agent & Client Portal'}
+                ? 'Al-Naman Travels Admin Dashboard'
+                : 'Al-Naman Travels Agent & Client Portal'}
             </h2>
             {user && (
               <p className="text-xs text-slate-500 mt-0.5">
@@ -353,7 +473,7 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                   Sign in with Google
                 </h3>
                 <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                  Sign in to track your seat holds, view PNR updates, register as a B2B partner travel agency, or manage flights and bookings if you are an Al-Noman administrator.
+                  Sign in to track your seat holds, view PNR updates, register as a B2B partner travel agency, or manage flights and bookings if you are an Al-Naman Travels administrator.
                 </p>
               </div>
               <button
@@ -377,6 +497,7 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                       { id: 'admin_bookings', label: `All Bookings (${allBookings.length})` },
                       { id: 'admin_inquiries', label: `Inquiries (${allInquiries.length})` },
                       { id: 'admin_flights', label: `Manage Flights (${flights.length})` },
+                      { id: 'admin_airlines', label: `Airlines & Logos (${airlines.length})` },
                       { id: 'admin_umrah', label: `Manage Umrah (${umrahPackages.length})` },
                       { id: 'admin_agents', label: `B2B Agents (${allAgents.length})` },
                     ].map((t) => (
@@ -424,43 +545,72 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                       You have no seat hold bookings yet. Select any flight in Group Flights and click Hold Seat.
                     </div>
                   ) : (
-                    myBookings.map((b) => (
-                      <div
-                        key={b.id}
-                        className="p-4 border border-slate-200 rounded-xl bg-slate-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                      >
-                        <div className="space-y-1">
-                          <div className="font-semibold text-slate-900 text-sm">
-                            {b.route} · {b.flightNumber}
+                    myBookings.map((b) => {
+                      const canPrintTicket =
+                        !isAdmin &&
+                        (b.status === 'confirmed' || b.status === 'pnr_issued');
+                      return (
+                        <div
+                          key={b.id}
+                          className="p-4 border border-slate-200 rounded-xl bg-slate-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                        >
+                          <div className="space-y-1">
+                            <div className="font-semibold text-slate-900 text-sm">
+                              {b.route} · {b.flightNumber}
+                            </div>
+                            <div className="text-xs text-slate-600 font-mono-tabular">
+                              {b.departureDate} · {b.seatsRequested} seat(s) · PKR{' '}
+                              {b.farePkr.toLocaleString()}
+                            </div>
+                            <div className="text-xs text-slate-700">
+                              Status:{' '}
+                              <span className="font-semibold">
+                                {STATUS_TEXT[b.status] || b.status}
+                              </span>
+                              {b.pnrCode ? ` · PNR: ${b.pnrCode}` : ''}
+                            </div>
+                            {b.passengerName && (
+                              <p className="text-xs text-emerald-800">
+                                Passenger: {b.passengerName}
+                                {b.passportNumber ? ` (PP: ${b.passportNumber})` : ''}
+                              </p>
+                            )}
+                            {b.adminNote && (
+                              <p className="text-xs text-blue-800">
+                                Desk Note: {b.adminNote}
+                              </p>
+                            )}
+                            {!isAdmin && b.status === 'pending' && (
+                              <p className="text-[11px] text-slate-500">
+                                Customer info &amp; ticket print unlocks once Admin confirms this seat.
+                              </p>
+                            )}
                           </div>
-                          <div className="text-xs text-slate-600 font-mono-tabular">
-                            {b.departureDate} · {b.seatsRequested} seat(s) · PKR{' '}
-                            {b.farePkr.toLocaleString()}
+
+                          <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+                            {canPrintTicket && (
+                              <button
+                                type="button"
+                                onClick={() => setPrintingBooking(b)}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition-colors cursor-pointer"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                                Customer Info &amp; Print Ticket
+                              </button>
+                            )}
+                            {b.status === 'pending' && (
+                              <button
+                                type="button"
+                                onClick={() => void cancelMyBooking(b.id)}
+                                className="px-3.5 py-2 text-xs font-semibold text-red-700 bg-white border border-red-200 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                              >
+                                Cancel Hold
+                              </button>
+                            )}
                           </div>
-                          <div className="text-xs text-slate-700">
-                            Status:{' '}
-                            <span className="font-semibold">
-                              {STATUS_TEXT[b.status] || b.status}
-                            </span>
-                            {b.pnrCode ? ` · PNR: ${b.pnrCode}` : ''}
-                          </div>
-                          {b.adminNote && (
-                            <p className="text-xs text-blue-800">
-                              Desk Note: {b.adminNote}
-                            </p>
-                          )}
                         </div>
-                        {b.status === 'pending' && (
-                          <button
-                            type="button"
-                            onClick={() => void cancelMyBooking(b.id)}
-                            className="px-3.5 py-2 text-xs font-semibold text-red-700 bg-white border border-red-200 hover:bg-red-50 rounded-lg transition-colors self-start sm:self-center cursor-pointer"
-                          >
-                            Cancel Hold
-                          </button>
-                        )}
-                      </div>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               )}
@@ -489,7 +639,7 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                         <p className="text-sm text-slate-600">{inq.message}</p>
                         {inq.adminNote && (
                           <p className="text-xs text-emerald-800 pt-1">
-                            Al-Noman Reply: {inq.adminNote}
+                            Al-Naman Travels Reply: {inq.adminNote}
                           </p>
                         )}
                       </div>
@@ -564,6 +714,64 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                     </div>
                   </div>
 
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 mb-1">
+                      Office Address (Shown on Website &amp; Printed Tickets)
+                    </label>
+                    <input
+                      type="text"
+                      value={agentAddress}
+                      onChange={(e) => setAgentAddress(e.target.value)}
+                      placeholder="e.g. Shop #4, Main Bazar, Haroonabad"
+                      className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg"
+                    />
+                  </div>
+
+                  <div className="p-4 border border-slate-200 rounded-xl bg-slate-50/70 space-y-3">
+                    <div className="text-sm font-medium text-slate-700">
+                      Agency Logo (Shown on Website &amp; Printed Tickets)
+                    </div>
+                    <div className="flex flex-wrap items-center gap-3">
+                      {agentLogoUrl ? (
+                        <img
+                          src={agentLogoUrl}
+                          alt="Agency logo preview"
+                          className="w-12 h-12 rounded-lg object-contain border border-slate-200 bg-white p-1 shrink-0"
+                        />
+                      ) : (
+                        <div className="w-12 h-12 rounded-lg border border-dashed border-slate-300 bg-white flex items-center justify-center text-[11px] font-semibold text-slate-400 shrink-0">
+                          LOGO
+                        </div>
+                      )}
+                      <label className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg cursor-pointer">
+                        <ImagePlus className="w-3.5 h-3.5" />
+                        Upload Agency Logo
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => void handleAgentLogoFile(e)}
+                          className="sr-only"
+                        />
+                      </label>
+                      {agentLogoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setAgentLogoUrl('')}
+                          className="px-3 py-2 text-xs font-medium text-red-700 bg-white border border-red-200 hover:bg-red-50 rounded-lg cursor-pointer"
+                        >
+                          Remove Logo
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="url"
+                      value={agentLogoUrl.startsWith('data:') ? '' : agentLogoUrl}
+                      onChange={(e) => setAgentLogoUrl(e.target.value)}
+                      placeholder="Or paste image URL (https://...)"
+                      className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+                    />
+                  </div>
+
                   <button
                     type="submit"
                     disabled={savingAgent}
@@ -613,7 +821,7 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                             </div>
                             <a
                               href={`https://wa.me/${b.phone.replace(/[^\d]/g, '')}?text=${encodeURIComponent(
-                                `Assalam-o-Alaikum ${b.customerName}, regarding your Al-Noman International booking for ${b.route} (${b.flightNumber}).`
+                                `Assalam-o-Alaikum ${b.customerName}, regarding your Al-Naman Travels booking for ${b.route} (${b.flightNumber}).`
                               )}`}
                               target="_blank"
                               rel="noopener noreferrer"
@@ -822,6 +1030,44 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                       onSubmit={handleCreateFlight}
                       className="p-4 border border-slate-200 rounded-xl bg-slate-50 grid grid-cols-1 sm:grid-cols-4 gap-3"
                     >
+                      <div className="sm:col-span-4 flex flex-wrap items-center gap-3 pb-2 border-b border-slate-200">
+                        <label className="text-xs font-semibold text-slate-700">
+                          Pick Saved Airline (auto-fills logo &amp; code):
+                        </label>
+                        <select
+                          value=""
+                          onChange={(e) => {
+                            const selected = airlines.find((a) => a.id === e.target.value);
+                            if (selected) {
+                              setNewFlight((prev) => ({
+                                ...prev,
+                                airline: selected.name,
+                                airlineCode: selected.code,
+                                flightNumber: prev.flightNumber || `${selected.code}-`,
+                              }));
+                            }
+                          }}
+                          className="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white min-w-[220px]"
+                        >
+                          <option value="">-- Choose from Saved Airlines --</option>
+                          {airlines.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {a.name} ({a.code})
+                            </option>
+                          ))}
+                        </select>
+                        {newFlight.airline && (
+                          <div className="inline-flex items-center gap-2 text-xs text-slate-700">
+                            <AirlineLogo
+                              airline={newFlight.airline}
+                              airlineCode={newFlight.airlineCode}
+                              size="sm"
+                            />
+                            <span className="font-medium">{newFlight.airline}</span>
+                          </div>
+                        )}
+                      </div>
+
                       <select
                         value={newFlight.sector}
                         onChange={(e) =>
@@ -984,14 +1230,21 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                           key={f.id}
                           className="p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white text-xs"
                         >
-                          <div>
-                            <div className="font-semibold text-slate-900">
-                              {f.originCode} → {f.destinationCode} · {f.flightNumber} (
-                              {f.airline})
-                            </div>
-                            <div className="text-slate-500 mt-0.5 font-mono-tabular">
-                              {f.departureDate} · {f.seatsAvailable} seats · PKR{' '}
-                              {f.farePkr.toLocaleString()}
+                          <div className="flex items-center gap-3">
+                            <AirlineLogo
+                              airline={f.airline}
+                              airlineCode={f.airlineCode}
+                              size="sm"
+                            />
+                            <div>
+                              <div className="font-semibold text-slate-900">
+                                {f.originCode} → {f.destinationCode} · {f.flightNumber} (
+                                {f.airline})
+                              </div>
+                              <div className="text-slate-500 mt-0.5 font-mono-tabular">
+                                {f.departureDate} · {f.seatsAvailable} seats · PKR{' '}
+                                {f.farePkr.toLocaleString()}
+                              </div>
                             </div>
                           </div>
 
@@ -1067,6 +1320,250 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                                   void deleteFlight(f.id).then(() =>
                                     setActionNotice(`Deleted flight ${f.flightNumber}.`)
                                   )
+                                }
+                                className="p-1.5 text-red-700 hover:bg-red-50 rounded cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* ADMIN: MANAGE AIRLINES & LOGOS */}
+              {isAdmin && activeTab === 'admin_airlines' && (
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-sm text-slate-600">
+                      Add airlines with custom uploaded logos or URLs. Logos automatically appear on Group Flights and Printed Tickets.
+                    </p>
+                    <div className="flex items-center gap-2">
+                      {!isAirlinesSeeded && (
+                        <button
+                          type="button"
+                          onClick={() => void seedStarterAirlines()}
+                          className="px-3.5 py-2 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+                        >
+                          Publish 12 Starter Airlines
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowAddAirline((v) => !v)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" />
+                        {showAddAirline ? 'Close Form' : 'Add Airline & Logo'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {showAddAirline && (
+                    <form
+                      onSubmit={handleCreateAirline}
+                      className="p-4 border border-slate-200 rounded-xl bg-slate-50 space-y-3"
+                    >
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+                        <input
+                          type="text"
+                          placeholder="Airline Name (e.g. Fly Jinnah)"
+                          value={newAirline.name}
+                          onChange={(e) =>
+                            setNewAirline({ ...newAirline, name: e.target.value })
+                          }
+                          className="sm:col-span-4 px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+                        />
+                        <input
+                          type="text"
+                          placeholder="IATA Code (e.g. 9P)"
+                          value={newAirline.code}
+                          onChange={(e) =>
+                            setNewAirline({
+                              ...newAirline,
+                              code: e.target.value.toUpperCase(),
+                            })
+                          }
+                          className="sm:col-span-2 px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white font-mono-tabular uppercase"
+                        />
+                        <input
+                          type="text"
+                          placeholder="Paste Logo URL (or upload logo file)"
+                          value={newAirline.logoUrl.startsWith('data:') ? '' : newAirline.logoUrl}
+                          onChange={(e) =>
+                            setNewAirline({ ...newAirline, logoUrl: e.target.value })
+                          }
+                          className="sm:col-span-4 px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+                        />
+                        <label className="sm:col-span-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-800 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg cursor-pointer">
+                          <ImagePlus className="w-3.5 h-3.5" />
+                          <span>Upload Logo</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => void handleNewAirlineFile(e)}
+                            className="sr-only"
+                          />
+                        </label>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                        <div className="flex items-center gap-2.5 text-xs text-slate-600">
+                          <AirlineLogo
+                            airline={newAirline.name || 'New Airline'}
+                            airlineCode={newAirline.code || 'AN'}
+                            logoUrl={newAirline.logoUrl}
+                            size="md"
+                          />
+                          <span>
+                            {newAirline.logoUrl
+                              ? 'Logo preview ready'
+                              : 'Upload PNG/JPG logo or paste an image URL'}
+                          </span>
+                        </div>
+                        <button
+                          type="submit"
+                          className="px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
+                        >
+                          Save Airline
+                        </button>
+                      </div>
+                    </form>
+                  )}
+
+                  <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
+                    {airlines.map((a) => {
+                      const aDraft = airlineDrafts[a.id] || {
+                        name: a.name,
+                        code: a.code,
+                        logoUrl: a.logoUrl,
+                      };
+                      return (
+                        <div
+                          key={a.id}
+                          className="p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white text-xs"
+                        >
+                          <div className="flex items-center gap-3">
+                            <AirlineLogo
+                              airline={aDraft.name}
+                              airlineCode={aDraft.code}
+                              logoUrl={aDraft.logoUrl}
+                              size="md"
+                            />
+                            <div>
+                              <div className="font-semibold text-slate-900">
+                                {a.name} ({a.code})
+                              </div>
+                              <div className="text-slate-500 mt-0.5">
+                                {a.logoUrl ? 'Custom logo attached' : 'Default IATA emblem'}
+                                {!a.isActive ? ' · Hidden' : ''}
+                              </div>
+                            </div>
+                          </div>
+
+                          {isAirlinesSeeded && (
+                            <div className="flex flex-wrap items-center gap-2">
+                              <input
+                                type="text"
+                                value={aDraft.name}
+                                onChange={(e) =>
+                                  setAirlineDrafts((prev) => ({
+                                    ...prev,
+                                    [a.id]: { ...aDraft, name: e.target.value },
+                                  }))
+                                }
+                                placeholder="Airline Name"
+                                className="w-40 px-2.5 py-1.5 border border-slate-300 rounded bg-white"
+                              />
+                              <input
+                                type="text"
+                                value={aDraft.code}
+                                onChange={(e) =>
+                                  setAirlineDrafts((prev) => ({
+                                    ...prev,
+                                    [a.id]: {
+                                      ...aDraft,
+                                      code: e.target.value.toUpperCase(),
+                                    },
+                                  }))
+                                }
+                                placeholder="Code"
+                                className="w-16 px-2.5 py-1.5 border border-slate-300 rounded bg-white font-mono-tabular uppercase"
+                              />
+                              <label className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-slate-300 rounded bg-slate-50 hover:bg-slate-100 cursor-pointer font-medium">
+                                <ImagePlus className="w-3.5 h-3.5" />
+                                <span>Logo File</span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    setAuthError('');
+                                    try {
+                                      const compressed = await resizeLogoFile(file);
+                                      setAirlineDrafts((prev) => ({
+                                        ...prev,
+                                        [a.id]: { ...aDraft, logoUrl: compressed },
+                                      }));
+                                    } catch (err) {
+                                      setAuthError(
+                                        err instanceof Error
+                                          ? err.message
+                                          : 'Could not read logo image.'
+                                      );
+                                    }
+                                  }}
+                                  className="sr-only"
+                                />
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAuthError('');
+                                  void updateAirline(a.id, aDraft)
+                                    .then(() =>
+                                      setActionNotice(`Updated airline ${aDraft.name}.`)
+                                    )
+                                    .catch((err) =>
+                                      setAuthError(
+                                        err instanceof Error
+                                          ? err.message
+                                          : 'Unable to update airline.'
+                                      )
+                                    );
+                                }}
+                                className="px-2.5 py-1.5 font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded cursor-pointer"
+                              >
+                                Save
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void updateAirline(a.id, { isActive: !a.isActive })
+                                }
+                                className="px-2.5 py-1.5 border border-slate-300 rounded hover:bg-slate-50 cursor-pointer"
+                              >
+                                {a.isActive ? 'Hide' : 'Show'}
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Delete ${a.name}`}
+                                onClick={() =>
+                                  void deleteAirline(a.id)
+                                    .then(() =>
+                                      setActionNotice(`Deleted airline ${a.name}.`)
+                                    )
+                                    .catch((err) =>
+                                      setAuthError(
+                                        err instanceof Error
+                                          ? err.message
+                                          : 'Unable to delete airline.'
+                                      )
+                                    )
                                 }
                                 className="p-1.5 text-red-700 hover:bg-red-50 rounded cursor-pointer"
                               >
@@ -1388,12 +1885,26 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                         key={agent.uid}
                         className="p-4 border border-slate-200 rounded-xl bg-slate-50/50 flex flex-wrap items-center justify-between gap-4"
                       >
-                        <div>
-                          <div className="font-semibold text-sm text-slate-900">
-                            {agent.agencyName} ({agent.city})
-                          </div>
-                          <div className="text-xs text-slate-600 mt-0.5">
-                            Owner: {agent.ownerName} · {agent.phone} · {agent.email}
+                        <div className="flex items-center gap-3">
+                          {agent.logoUrl && (
+                            <img
+                              src={agent.logoUrl}
+                              alt={`${agent.agencyName} logo`}
+                              className="w-10 h-10 rounded-lg object-contain border border-slate-200 bg-white p-0.5 shrink-0"
+                            />
+                          )}
+                          <div>
+                            <div className="font-semibold text-sm text-slate-900">
+                              {agent.agencyName} ({agent.city})
+                            </div>
+                            <div className="text-xs text-slate-600 mt-0.5">
+                              Owner: {agent.ownerName} · {agent.phone} · {agent.email}
+                            </div>
+                            {agent.address && (
+                              <div className="text-xs text-slate-500 mt-0.5">
+                                Address: {agent.address}
+                              </div>
+                            )}
                           </div>
                         </div>
 
@@ -1440,5 +1951,11 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
         </div>
       </div>
     </div>
+
+    <TicketPrintModal
+      booking={printingBooking}
+      onClose={() => setPrintingBooking(null)}
+    />
+    </>
   );
 };

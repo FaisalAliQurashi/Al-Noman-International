@@ -1,14 +1,40 @@
 import React from 'react';
+import { useFirebase } from '../context/FirebaseContext';
 import { AGENCY_CONTACT } from '../data/travelData';
 
 export const Footer: React.FC = () => {
+  const { isAdmin, myAgentProfile } = useFirebase();
+  const activeAgent = !isAdmin && myAgentProfile?.agencyName ? myAgentProfile : null;
+
+  const brandName = activeAgent ? activeAgent.agencyName : AGENCY_CONTACT.name;
+  const officeHeading = activeAgent
+    ? `${activeAgent.city || 'Partner'} Office`
+    : 'Haroonabad Office (24/7)';
+  const officeAddress = activeAgent
+    ? activeAgent.address || activeAgent.city
+    : AGENCY_CONTACT.address;
+  const officePhoneDisplay = activeAgent ? activeAgent.phone : AGENCY_CONTACT.phoneDisplay;
+  const officePhoneHref = activeAgent
+    ? activeAgent.phone.replace(/[^\d+]/g, '')
+    : AGENCY_CONTACT.phoneHref;
+  const officeEmail = activeAgent ? activeAgent.email : AGENCY_CONTACT.email;
+
   return (
     <footer className="bg-slate-950 text-slate-300 border-t border-slate-800">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="flex flex-col md:flex-row justify-between gap-8 pb-8 border-b border-slate-800">
           <div className="max-w-sm">
-            <div className="font-display text-lg font-bold text-white">
-              {AGENCY_CONTACT.name}
+            <div className="flex items-center gap-3">
+              {activeAgent?.logoUrl && (
+                <img
+                  src={activeAgent.logoUrl}
+                  alt={`${activeAgent.agencyName} logo`}
+                  className="w-10 h-10 rounded-lg object-contain bg-white p-1 shrink-0"
+                />
+              )}
+              <div className="font-display text-lg font-bold text-white">
+                {brandName}
+              </div>
             </div>
             <p className="mt-2 text-sm text-slate-400 leading-relaxed">
               24/7 B2B and family travel services for group airline tickets, Umrah packages, Saudi &amp; UAE visas, GAMCA/Etimad, hotels, and travel insurance.
@@ -43,16 +69,16 @@ export const Footer: React.FC = () => {
             </div>
 
             <div>
-              <div className="font-semibold text-white mb-2.5">Haroonabad Office (24/7)</div>
+              <div className="font-semibold text-white mb-2.5">{officeHeading}</div>
               <p className="text-slate-400 leading-relaxed max-w-xs">
-                {AGENCY_CONTACT.address}
+                {officeAddress}
                 <br />
-                <a href={`tel:${AGENCY_CONTACT.phoneHref}`} className="hover:text-white">
-                  {AGENCY_CONTACT.phoneDisplay}
+                <a href={`tel:${officePhoneHref}`} className="hover:text-white">
+                  {officePhoneDisplay}
                 </a>
                 <br />
-                <a href={`mailto:${AGENCY_CONTACT.email}`} className="hover:text-white">
-                  {AGENCY_CONTACT.email}
+                <a href={`mailto:${officeEmail}`} className="hover:text-white">
+                  {officeEmail}
                 </a>
               </p>
             </div>
@@ -60,7 +86,7 @@ export const Footer: React.FC = () => {
         </div>
 
         <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-          <p>© {new Date().getFullYear()} {AGENCY_CONTACT.name}. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} {brandName}. All rights reserved.</p>
           <p>IATA · TAAP · DTS · SECP Travel Standards</p>
         </div>
       </div>

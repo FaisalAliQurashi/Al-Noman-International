@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowRight, RotateCcw, Search } from 'lucide-react';
 import { SectorCategory, TripType } from '../data/travelData';
 import { FirestoreFlight, useFirebase } from '../context/FirebaseContext';
+import { AirlineLogo } from './AirlineLogo';
 
 interface GroupFlightFinderProps {
   onHoldFlight: (flight: FirestoreFlight) => void;
@@ -230,9 +231,18 @@ export const GroupFlightFinder: React.FC<GroupFlightFinderProps> = ({
                         </div>
                       </td>
                       <td className="py-4 px-4">
-                        <div className="font-medium text-slate-900">{flight.airline}</div>
-                        <div className="font-mono-tabular text-xs text-slate-500 mt-0.5">
-                          {flight.flightNumber}
+                        <div className="flex items-center gap-3">
+                          <AirlineLogo
+                            airline={flight.airline}
+                            airlineCode={flight.airlineCode}
+                            size="sm"
+                          />
+                          <div>
+                            <div className="font-medium text-slate-900">{flight.airline}</div>
+                            <div className="font-mono-tabular text-xs text-slate-500 mt-0.5">
+                              {flight.flightNumber}
+                            </div>
+                          </div>
                         </div>
                       </td>
                       <td className="py-4 px-4">
@@ -276,20 +286,27 @@ export const GroupFlightFinder: React.FC<GroupFlightFinderProps> = ({
               {filteredFlights.map((flight) => (
                 <div key={flight.id} className="p-4 sm:p-5 space-y-3">
                   <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <div className="font-semibold text-slate-900 flex items-center gap-1.5">
-                        <span>
-                          {flight.originCity} ({flight.originCode})
-                        </span>
-                        <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                        <span>
-                          {flight.destinationCity} ({flight.destinationCode})
-                        </span>
+                    <div className="flex items-start gap-2.5">
+                      <AirlineLogo
+                        airline={flight.airline}
+                        airlineCode={flight.airlineCode}
+                        size="sm"
+                      />
+                      <div>
+                        <div className="font-semibold text-slate-900 flex items-center gap-1.5">
+                          <span>
+                            {flight.originCity} ({flight.originCode})
+                          </span>
+                          <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <span>
+                            {flight.destinationCity} ({flight.destinationCode})
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {flight.airline} · {flight.flightNumber} ·{' '}
+                          {flight.tripType === 'oneway' ? 'One-Way' : 'Return'}
+                        </p>
                       </div>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        {flight.airline} · {flight.flightNumber} ·{' '}
-                        {flight.tripType === 'oneway' ? 'One-Way' : 'Return'}
-                      </p>
                     </div>
                     <div className="text-right shrink-0">
                       <div className="font-mono-tabular text-base font-bold text-slate-900">
