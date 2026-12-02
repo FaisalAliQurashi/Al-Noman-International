@@ -302,7 +302,9 @@ export const GroupFlightFinder: React.FC<GroupFlightFinderProps> = ({
                             </div>
                             <div>
                               2nd ({flight.leg2FlightNumber || 'Connecting'}): {viaLabel}→
-                              {flight.destinationCode} {flight.leg2DepartureTime || '—'}–
+                              {flight.destinationCode}
+                              {flight.leg2DepartureDate ? ` · ${flight.leg2DepartureDate}` : ''}{' '}
+                              · {flight.leg2DepartureTime || '—'}–
                               {flight.leg2ArrivalTime || '—'}
                             </div>
                           </div>
@@ -414,7 +416,9 @@ export const GroupFlightFinder: React.FC<GroupFlightFinderProps> = ({
                         </div>
                         <div>
                           2nd ({flight.leg2FlightNumber || 'Connecting'}): {viaLabel}→
-                          {flight.destinationCode} {flight.leg2DepartureTime || '—'}–
+                          {flight.destinationCode}
+                          {flight.leg2DepartureDate ? ` · ${flight.leg2DepartureDate}` : ''}{' '}
+                          · {flight.leg2DepartureTime || '—'}–
                           {flight.leg2ArrivalTime || '—'}
                         </div>
                       </div>

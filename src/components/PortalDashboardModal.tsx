@@ -170,8 +170,11 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
     viaCity: '',
     viaCode: '',
     leg2FlightNumber: '',
+    leg2DepartureDate: '',
     leg2DepartureTime: '',
     leg2ArrivalTime: '',
+    pnrCode: '',
+    leg2PnrCode: '',
     departureDate: '',
     departureTime: '09:00',
     arrivalTime: '12:30',
@@ -203,7 +206,15 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
 
   // Local draft edits for Admin bookings/inquiries/flights/airlines/umrah
   const [bookingDrafts, setBookingDrafts] = useState<
-    Record<string, { status: BookingStatus; pnrCode: string; adminNote: string }>
+    Record<
+      string,
+      {
+        status: BookingStatus;
+        pnrCode: string;
+        leg2PnrCode: string;
+        adminNote: string;
+      }
+    >
   >({});
   const [inquiryDrafts, setInquiryDrafts] = useState<
     Record<string, { status: InquiryStatus; adminNote: string }>
@@ -218,8 +229,11 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
         viaCity: string;
         viaCode: string;
         leg2FlightNumber: string;
+        leg2DepartureDate: string;
         leg2DepartureTime: string;
         leg2ArrivalTime: string;
+        pnrCode: string;
+        leg2PnrCode: string;
         departureTime: string;
         arrivalTime: string;
       }
@@ -373,8 +387,11 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
         viaCity: '',
         viaCode: '',
         leg2FlightNumber: '',
+        leg2DepartureDate: '',
         leg2DepartureTime: '',
         leg2ArrivalTime: '',
+        pnrCode: '',
+        leg2PnrCode: '',
         departureDate: '',
       });
     } catch (err) {
@@ -464,8 +481,8 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
               className="font-display text-lg font-bold text-slate-900"
             >
               {isAdmin
-                ? 'Al-Naman Travels Admin Dashboard'
-                : 'Al-Naman Travels Agent & Client Portal'}
+                ? 'Al-Naman International Travels Admin Dashboard'
+                : 'Al-Naman International Travels Agent & Client Portal'}
             </h2>
             {user && (
               <p className="text-xs text-slate-500 mt-0.5">
@@ -521,7 +538,7 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                   Sign in with Google
                 </h3>
                 <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-                  Sign in to track your seat holds, view PNR updates, register as a B2B partner travel agency, or manage flights and bookings if you are an Al-Naman Travels administrator.
+                  Sign in to track your seat holds, view PNR updates, register as a B2B partner travel agency, or manage flights and bookings if you are an Al-Naman International Travels administrator.
                 </p>
               </div>
               <button
@@ -594,6 +611,15 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                     </div>
                   ) : (
                     myBookings.map((b) => {
+                      const matchedFlight = flights.find((f) => f.id === b.flightId);
+                      const isIndirectFlight = matchedFlight?.stopType === 'indirect';
+                      const effectiveMainPnr =
+                        b.pnrCode ||
+                        (b.status !== 'pending' ? matchedFlight?.pnrCode || '' : '');
+                      const effectiveConnPnr = isIndirectFlight
+                        ? b.leg2PnrCode ||
+                          (b.status !== 'pending' ? matchedFlight?.leg2PnrCode || '' : '')
+                        : b.leg2PnrCode || '';
                       const canPrintTicket =
                         !isAdmin &&
                         (b.status === 'pending' ||
@@ -607,11 +633,24 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                           <div className="space-y-1">
                             <div className="font-semibold text-slate-900 text-sm">
                               {b.route} · {b.flightNumber}
+                              {isIndirectFlight && matchedFlight?.leg2FlightNumber
+                                ? ` + ${matchedFlight.leg2FlightNumber}`
+                                : ''}
                             </div>
                             <div className="text-xs text-slate-600 font-mono-tabular">
                               {b.departureDate} · {b.seatsRequested} seat(s) · PKR{' '}
                               {b.farePkr.toLocaleString()}
                             </div>
+                            {isIndirectFlight && matchedFlight && (
+                              <div className="text-[11px] text-amber-900 font-mono-tabular">
+                                Connecting ({matchedFlight.leg2FlightNumber || 'Flight 2'}):{' '}
+                                {matchedFlight.viaCode || matchedFlight.viaCity || 'Via'}→
+                                {matchedFlight.destinationCode} ·{' '}
+                                {matchedFlight.leg2DepartureDate || matchedFlight.departureDate}{' '}
+                                ({matchedFlight.leg2DepartureTime || '—'}–
+                                {matchedFlight.leg2ArrivalTime || '—'})
+                              </div>
+                            )}
                             <div className="text-xs text-slate-700">
                               Status:{' '}
                               <span
@@ -625,7 +664,10 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                               >
                                 {STATUS_TEXT[b.status] || b.status}
                               </span>
-                              {b.pnrCode ? ` · PNR: ${b.pnrCode}` : ''}
+                              {effectiveMainPnr ? ` · PNR: ${effectiveMainPnr}` : ''}
+                              {effectiveConnPnr
+                                ? ` · Connecting PNR: ${effectiveConnPnr}`
+                                : ''}
                             </div>
                             {b.passengers && b.passengers.length > 0 ? (
                               <div className="text-xs text-slate-700 pt-1 space-y-0.5">
@@ -709,7 +751,7 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                         <p className="text-sm text-slate-600">{inq.message}</p>
                         {inq.adminNote && (
                           <p className="text-xs text-emerald-800 pt-1">
-                            Al-Naman Travels Reply: {inq.adminNote}
+                            Al-Naman International Travels Reply: {inq.adminNote}
                           </p>
                         )}
                       </div>
@@ -865,9 +907,12 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                     </div>
                   ) : (
                     allBookings.map((b) => {
+                      const matchedFlight = flights.find((f) => f.id === b.flightId);
+                      const isIndirectFlight = matchedFlight?.stopType === 'indirect';
                       const draft = bookingDrafts[b.id] || {
                         status: b.status,
-                        pnrCode: b.pnrCode,
+                        pnrCode: b.pnrCode || matchedFlight?.pnrCode || '',
+                        leg2PnrCode: b.leg2PnrCode || matchedFlight?.leg2PnrCode || '',
                         adminNote: b.adminNote,
                       };
                       return (
@@ -881,10 +926,26 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                                 {b.customerName} · {b.phone}
                               </div>
                               <div className="text-xs text-slate-600 font-mono-tabular mt-0.5">
-                                {b.route} ({b.flightNumber}) · {b.departureDate} ·{' '}
-                                {b.seatsRequested} seat(s) · PKR{' '}
+                                {b.route} ({b.flightNumber}
+                                {isIndirectFlight && matchedFlight?.leg2FlightNumber
+                                  ? ` + ${matchedFlight.leg2FlightNumber}`
+                                  : ''}
+                                ) · {b.departureDate} · {b.seatsRequested} seat(s) · PKR{' '}
                                 {b.farePkr.toLocaleString()}
                               </div>
+                              {isIndirectFlight && matchedFlight && (
+                                <div className="text-[11px] text-amber-900 font-mono-tabular mt-0.5">
+                                  Connecting ({matchedFlight.leg2FlightNumber || 'Flight 2'}):{' '}
+                                  {matchedFlight.viaCode || matchedFlight.viaCity || 'Via'}→
+                                  {matchedFlight.destinationCode} ·{' '}
+                                  {matchedFlight.leg2DepartureDate || matchedFlight.departureDate}{' '}
+                                  ({matchedFlight.leg2DepartureTime || '—'}–
+                                  {matchedFlight.leg2ArrivalTime || '—'})
+                                  {matchedFlight.leg2PnrCode
+                                    ? ` · Flight PNR: ${matchedFlight.leg2PnrCode}`
+                                    : ''}
+                                </div>
+                              )}
                               <div className="text-xs text-slate-500 mt-0.5">
                                 Account: {b.userEmail}
                                 {b.agentAgencyName ? ` · Agency: ${b.agentAgencyName}` : ''}
@@ -892,7 +953,7 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                             </div>
                             <a
                               href={`https://wa.me/${b.phone.replace(/[^\d]/g, '')}?text=${encodeURIComponent(
-                                `Assalam-o-Alaikum ${b.customerName}, regarding your Al-Naman Travels booking for ${b.route} (${b.flightNumber}).`
+                                `Assalam-o-Alaikum ${b.customerName}, regarding your Al-Naman International Travels booking for ${b.route} (${b.flightNumber}).`
                               )}`}
                               target="_blank"
                               rel="noopener noreferrer"
@@ -926,7 +987,7 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                             </div>
                           ) : null}
 
-                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-2 border-t border-slate-200">
+                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-2 border-t border-slate-200">
                             <select
                               value={draft.status}
                               onChange={(e) =>
@@ -938,7 +999,7 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                                   },
                                 }))
                               }
-                              className="sm:col-span-3 px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+                              className="sm:col-span-2 px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white"
                             >
                               <option value="pending">Pending</option>
                               <option value="confirmed">Confirmed</option>
@@ -955,8 +1016,23 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                                   [b.id]: { ...draft, pnrCode: e.target.value },
                                 }))
                               }
-                              placeholder="PNR Code (e.g. X7K9PQ)"
-                              className="sm:col-span-3 px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white font-mono-tabular"
+                              placeholder="PNR (e.g. X7K9PQ)"
+                              aria-label="Flight 1 PNR Code"
+                              className="sm:col-span-2 px-2.5 py-2 text-xs border border-slate-300 rounded-lg bg-white font-mono-tabular uppercase"
+                            />
+
+                            <input
+                              type="text"
+                              value={draft.leg2PnrCode}
+                              onChange={(e) =>
+                                setBookingDrafts((prev) => ({
+                                  ...prev,
+                                  [b.id]: { ...draft, leg2PnrCode: e.target.value },
+                                }))
+                              }
+                              placeholder="Conn. PNR (F2)"
+                              aria-label="Connecting Flight 2 PNR Code"
+                              className="sm:col-span-2 px-2.5 py-2 text-xs border border-amber-300 rounded-lg bg-white font-mono-tabular uppercase"
                             />
 
                             <input
@@ -1317,9 +1393,9 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                       />
 
                       {newFlight.stopType === 'indirect' && (
-                        <div className="sm:col-span-4 p-3 bg-amber-50/70 border border-amber-200 rounded-lg grid grid-cols-1 sm:grid-cols-5 gap-2.5">
-                          <div className="sm:col-span-5 text-[11px] font-semibold uppercase tracking-wide text-amber-900">
-                            Connecting Flight 2 (Indirect Leg &amp; Separate Time)
+                        <div className="sm:col-span-4 p-3 bg-amber-50/70 border border-amber-200 rounded-lg grid grid-cols-1 sm:grid-cols-4 gap-2.5">
+                          <div className="sm:col-span-4 text-[11px] font-semibold uppercase tracking-wide text-amber-900">
+                            Connecting Flight 2 (Date, Time, Flight # &amp; PNR)
                           </div>
                           <input
                             type="text"
@@ -1356,6 +1432,18 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                           />
                           <input
                             type="text"
+                            placeholder="Flight 2 Date (e.g. 21 Dec 2026)"
+                            value={newFlight.leg2DepartureDate || ''}
+                            onChange={(e) =>
+                              setNewFlight({
+                                ...newFlight,
+                                leg2DepartureDate: e.target.value,
+                              })
+                            }
+                            className="px-3 py-2 text-xs border border-amber-300 rounded-lg bg-white"
+                          />
+                          <input
+                            type="text"
                             placeholder="Flight 2 Dep (e.g. 14:20)"
                             value={newFlight.leg2DepartureTime || ''}
                             onChange={(e) =>
@@ -1377,6 +1465,18 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                               })
                             }
                             className="px-3 py-2 text-xs border border-amber-300 rounded-lg bg-white font-mono-tabular"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Connecting PNR (Optional)"
+                            value={newFlight.leg2PnrCode || ''}
+                            onChange={(e) =>
+                              setNewFlight({
+                                ...newFlight,
+                                leg2PnrCode: e.target.value.toUpperCase(),
+                              })
+                            }
+                            className="sm:col-span-2 px-3 py-2 text-xs border border-amber-300 rounded-lg bg-white font-mono-tabular uppercase"
                           />
                         </div>
                       )}
@@ -1417,7 +1517,20 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                         className="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
                       />
 
-                      <div className="sm:col-span-2 flex justify-end items-center">
+                      <input
+                        type="text"
+                        placeholder="Flight 1 PNR (Optional)"
+                        value={newFlight.pnrCode || ''}
+                        onChange={(e) =>
+                          setNewFlight({
+                            ...newFlight,
+                            pnrCode: e.target.value.toUpperCase(),
+                          })
+                        }
+                        className="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white font-mono-tabular uppercase"
+                      />
+
+                      <div className="sm:col-span-4 flex justify-end items-center">
                         <button
                           type="submit"
                           className="px-4 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
@@ -1437,8 +1550,11 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                         viaCity: f.viaCity || '',
                         viaCode: f.viaCode || '',
                         leg2FlightNumber: f.leg2FlightNumber || '',
+                        leg2DepartureDate: f.leg2DepartureDate || '',
                         leg2DepartureTime: f.leg2DepartureTime || '',
                         leg2ArrivalTime: f.leg2ArrivalTime || '',
+                        pnrCode: f.pnrCode || '',
+                        leg2PnrCode: f.leg2PnrCode || '',
                         departureTime: f.departureTime,
                         arrivalTime: f.arrivalTime,
                       };
@@ -1482,8 +1598,8 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                                 <div className="text-slate-500 mt-0.5 font-mono-tabular">
                                   {f.departureDate} ·{' '}
                                   {isIndirect
-                                    ? `1st (${f.flightNumber}): ${f.departureTime}–${f.arrivalTime} | 2nd (${f.leg2FlightNumber || 'Connecting'}): ${f.leg2DepartureTime || '—'}–${f.leg2ArrivalTime || '—'}`
-                                    : `${f.departureTime}–${f.arrivalTime}`}{' '}
+                                    ? `1st (${f.flightNumber}): ${f.departureTime}–${f.arrivalTime}${f.pnrCode ? ` [PNR: ${f.pnrCode}]` : ''} | 2nd (${f.leg2FlightNumber || 'Connecting'}): ${f.leg2DepartureDate || f.departureDate} ${f.leg2DepartureTime || '—'}–${f.leg2ArrivalTime || '—'}${f.leg2PnrCode ? ` [PNR: ${f.leg2PnrCode}]` : ''}`
+                                    : `${f.departureTime}–${f.arrivalTime}${f.pnrCode ? ` [PNR: ${f.pnrCode}]` : ''}`}{' '}
                                   · {f.seatsAvailable} seats · PKR{' '}
                                   {f.farePkr.toLocaleString()}
                                 </div>
@@ -1582,6 +1698,24 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                                   />
                                 </label>
                                 <label className="inline-flex items-center gap-1 text-slate-600">
+                                  <span>PNR:</span>
+                                  <input
+                                    type="text"
+                                    value={fDraft.pnrCode}
+                                    onChange={(e) =>
+                                      setFlightDrafts((prev) => ({
+                                        ...prev,
+                                        [f.id]: {
+                                          ...fDraft,
+                                          pnrCode: e.target.value.toUpperCase(),
+                                        },
+                                      }))
+                                    }
+                                    placeholder="Optional"
+                                    className="w-24 px-2 py-1 border border-slate-300 rounded font-mono-tabular uppercase"
+                                  />
+                                </label>
+                                <label className="inline-flex items-center gap-1 text-slate-600">
                                   <span>Seats:</span>
                                   <input
                                     type="number"
@@ -1660,6 +1794,10 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                                         fDraft.stopType === 'indirect'
                                           ? fDraft.leg2FlightNumber
                                           : '',
+                                      leg2DepartureDate:
+                                        fDraft.stopType === 'indirect'
+                                          ? fDraft.leg2DepartureDate
+                                          : '',
                                       leg2DepartureTime:
                                         fDraft.stopType === 'indirect'
                                           ? fDraft.leg2DepartureTime
@@ -1667,6 +1805,11 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                                       leg2ArrivalTime:
                                         fDraft.stopType === 'indirect'
                                           ? fDraft.leg2ArrivalTime
+                                          : '',
+                                      pnrCode: fDraft.pnrCode,
+                                      leg2PnrCode:
+                                        fDraft.stopType === 'indirect'
+                                          ? fDraft.leg2PnrCode
                                           : '',
                                       departureTime: fDraft.departureTime,
                                       arrivalTime: fDraft.arrivalTime,
@@ -1693,7 +1836,7 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                               {fDraft.stopType === 'indirect' && (
                                 <div className="flex flex-wrap items-center gap-2 p-2.5 bg-amber-50/70 border border-amber-200 rounded-lg">
                                   <span className="font-semibold text-amber-900 text-[11px]">
-                                    Flight 2:
+                                    Connecting Flight 2:
                                   </span>
                                   <input
                                     type="text"
@@ -1705,7 +1848,7 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                                       }))
                                     }
                                     placeholder="Via City (Dubai)"
-                                    className="w-28 px-2 py-1 border border-amber-300 rounded bg-white"
+                                    className="w-24 px-2 py-1 border border-amber-300 rounded bg-white"
                                   />
                                   <input
                                     type="text"
@@ -1737,6 +1880,24 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                                     placeholder="F2 # (EK-803)"
                                     className="w-24 px-2 py-1 border border-amber-300 rounded bg-white font-mono-tabular uppercase"
                                   />
+                                  <label className="inline-flex items-center gap-1 text-amber-900">
+                                    <span>F2 Date:</span>
+                                    <input
+                                      type="text"
+                                      value={fDraft.leg2DepartureDate}
+                                      onChange={(e) =>
+                                        setFlightDrafts((prev) => ({
+                                          ...prev,
+                                          [f.id]: {
+                                            ...fDraft,
+                                            leg2DepartureDate: e.target.value,
+                                          },
+                                        }))
+                                      }
+                                      placeholder="21 Dec 2026"
+                                      className="w-28 px-2 py-1 border border-amber-300 rounded bg-white"
+                                    />
+                                  </label>
                                   <label className="inline-flex items-center gap-1 text-amber-900">
                                     <span>F2 Dep:</span>
                                     <input
@@ -1771,6 +1932,24 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                                       }
                                       placeholder="17:10"
                                       className="w-20 px-2 py-1 border border-amber-300 rounded bg-white font-mono-tabular"
+                                    />
+                                  </label>
+                                  <label className="inline-flex items-center gap-1 text-amber-900">
+                                    <span>F2 PNR:</span>
+                                    <input
+                                      type="text"
+                                      value={fDraft.leg2PnrCode}
+                                      onChange={(e) =>
+                                        setFlightDrafts((prev) => ({
+                                          ...prev,
+                                          [f.id]: {
+                                            ...fDraft,
+                                            leg2PnrCode: e.target.value.toUpperCase(),
+                                          },
+                                        }))
+                                      }
+                                      placeholder="Optional"
+                                      className="w-24 px-2 py-1 border border-amber-300 rounded bg-white font-mono-tabular uppercase"
                                     />
                                   </label>
                                 </div>

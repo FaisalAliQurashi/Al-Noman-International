@@ -79,6 +79,7 @@ export interface SeatBookingRecord {
   farePkr: number;
   status: BookingStatus;
   pnrCode: string;
+  leg2PnrCode?: string;
   adminNote: string;
   passengerName?: string;
   passportNumber?: string;
@@ -126,8 +127,11 @@ export interface NewFlightInput {
   viaCity?: string;
   viaCode?: string;
   leg2FlightNumber?: string;
+  leg2DepartureDate?: string;
   leg2DepartureTime?: string;
   leg2ArrivalTime?: string;
+  pnrCode?: string;
+  leg2PnrCode?: string;
   departureDate: string;
   departureTime: string;
   arrivalTime: string;
@@ -171,8 +175,11 @@ interface FirebaseContextValue {
         | 'viaCity'
         | 'viaCode'
         | 'leg2FlightNumber'
+        | 'leg2DepartureDate'
         | 'leg2DepartureTime'
         | 'leg2ArrivalTime'
+        | 'pnrCode'
+        | 'leg2PnrCode'
         | 'departureTime'
         | 'arrivalTime'
       >
@@ -219,7 +226,12 @@ interface FirebaseContextValue {
   cancelMyBooking: (bookingId: string) => Promise<void>;
   updateBookingByAdmin: (
     bookingId: string,
-    updates: { status: BookingStatus; pnrCode: string; adminNote: string }
+    updates: {
+      status: BookingStatus;
+      pnrCode: string;
+      leg2PnrCode?: string;
+      adminNote: string;
+    }
   ) => Promise<void>;
   deleteBooking: (bookingId: string) => Promise<void>;
   createInquiry: (params: {
@@ -328,8 +340,11 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
             viaCity: data.viaCity || '',
             viaCode: data.viaCode || '',
             leg2FlightNumber: data.leg2FlightNumber || '',
+            leg2DepartureDate: data.leg2DepartureDate || '',
             leg2DepartureTime: data.leg2DepartureTime || '',
             leg2ArrivalTime: data.leg2ArrivalTime || '',
+            pnrCode: data.pnrCode || '',
+            leg2PnrCode: data.leg2PnrCode || '',
             departureDate: data.departureDate,
             departureTime: data.departureTime,
             arrivalTime: data.arrivalTime,
@@ -442,6 +457,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
               farePkr: Number(data.farePkr ?? 0),
               status: data.status,
               pnrCode: data.pnrCode || '',
+              leg2PnrCode: data.leg2PnrCode || '',
               adminNote: data.adminNote || '',
               passengerName: data.passengerName || '',
               passportNumber: data.passportNumber || '',
@@ -548,6 +564,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
               farePkr: Number(data.farePkr ?? 0),
               status: data.status,
               pnrCode: data.pnrCode || '',
+              leg2PnrCode: data.leg2PnrCode || '',
               adminNote: data.adminNote || '',
               passengerName: data.passengerName || '',
               passportNumber: data.passportNumber || '',
@@ -710,6 +727,10 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
           input.stopType === 'indirect'
             ? sanitizeText((input.leg2FlightNumber || '').toUpperCase(), 20)
             : '',
+        leg2DepartureDate:
+          input.stopType === 'indirect'
+            ? sanitizeText(input.leg2DepartureDate || '', 40)
+            : '',
         leg2DepartureTime:
           input.stopType === 'indirect'
             ? sanitizeText(input.leg2DepartureTime || '', 20)
@@ -717,6 +738,11 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
         leg2ArrivalTime:
           input.stopType === 'indirect'
             ? sanitizeText(input.leg2ArrivalTime || '', 20)
+            : '',
+        pnrCode: sanitizeText((input.pnrCode || '').toUpperCase(), 30),
+        leg2PnrCode:
+          input.stopType === 'indirect'
+            ? sanitizeText((input.leg2PnrCode || '').toUpperCase(), 30)
             : '',
         departureDate: sanitizeText(input.departureDate, 40),
         departureTime:
@@ -752,8 +778,11 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
           | 'viaCity'
           | 'viaCode'
           | 'leg2FlightNumber'
+          | 'leg2DepartureDate'
           | 'leg2DepartureTime'
           | 'leg2ArrivalTime'
+          | 'pnrCode'
+          | 'leg2PnrCode'
           | 'departureTime'
           | 'arrivalTime'
         >
@@ -795,11 +824,20 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
             20
           );
         }
+        if (updates.leg2DepartureDate !== undefined) {
+          payload.leg2DepartureDate = sanitizeText(updates.leg2DepartureDate, 40);
+        }
         if (updates.leg2DepartureTime !== undefined) {
           payload.leg2DepartureTime = sanitizeText(updates.leg2DepartureTime, 20);
         }
         if (updates.leg2ArrivalTime !== undefined) {
           payload.leg2ArrivalTime = sanitizeText(updates.leg2ArrivalTime, 20);
+        }
+        if (updates.pnrCode !== undefined) {
+          payload.pnrCode = sanitizeText(updates.pnrCode.toUpperCase(), 30);
+        }
+        if (updates.leg2PnrCode !== undefined) {
+          payload.leg2PnrCode = sanitizeText(updates.leg2PnrCode.toUpperCase(), 30);
         }
         if (updates.departureTime !== undefined) {
           const cleanDep = sanitizeText(updates.departureTime, 20);
@@ -1172,12 +1210,18 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
   const updateBookingByAdmin = useCallback(
     async (
       bookingId: string,
-      updates: { status: BookingStatus; pnrCode: string; adminNote: string }
+      updates: {
+        status: BookingStatus;
+        pnrCode: string;
+        leg2PnrCode?: string;
+        adminNote: string;
+      }
     ) => {
       try {
         await updateDoc(doc(db, 'bookings', bookingId), {
           status: updates.status,
           pnrCode: sanitizeText(updates.pnrCode.toUpperCase(), 30),
+          leg2PnrCode: sanitizeText((updates.leg2PnrCode || '').toUpperCase(), 30),
           adminNote: sanitizeText(updates.adminNote, 300),
           updatedAt: serverTimestamp(),
         });

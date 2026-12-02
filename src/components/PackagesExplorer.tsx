@@ -159,7 +159,7 @@ export const PackagesExplorer: React.FC<PackagesExplorerProps> = ({
                   </button>
                   <a
                     href={`${AGENCY_CONTACT.whatsappUrl}?text=${encodeURIComponent(
-                      `Assalam-o-Alaikum Al-Naman Travels, I need details for: ${item.title}`
+                      `Assalam-o-Alaikum Al-Naman International Travels, I need details for: ${item.title}`
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"

@@ -41,8 +41,8 @@ export const Header: React.FC<HeaderProps> = ({ onOpenPortal }) => {
             />
           )}
           <div className="min-w-0">
-            <span className="block font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900 whitespace-nowrap truncate max-w-[230px] sm:max-w-xs">
-              {activeAgent ? activeAgent.agencyName : 'Al-Naman Travels'}
+            <span className="block font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900 whitespace-nowrap truncate max-w-[260px] sm:max-w-sm">
+              {activeAgent ? activeAgent.agencyName : 'Al-Naman International Travels'}
             </span>
             {activeAgent && (activeAgent.address || activeAgent.city) && (
               <span className="hidden sm:block text-[11px] font-medium text-slate-500 whitespace-nowrap truncate max-w-[260px]">

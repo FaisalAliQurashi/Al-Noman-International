@@ -72,7 +72,7 @@ export const ContactOfficesSection: React.FC<ContactOfficesSectionProps> = ({
       return;
     }
 
-    const waText = `Assalam-o-Alaikum Al-Naman Travels - Name: ${name.trim()}, Phone: ${phone.trim()}, Service: ${serviceType}, Details: ${message.trim()}`;
+    const waText = `Assalam-o-Alaikum Al-Naman International Travels - Name: ${name.trim()}, Phone: ${phone.trim()}, Service: ${serviceType}, Details: ${message.trim()}`;
 
     if (!user) {
       try {
@@ -208,7 +208,7 @@ export const ContactOfficesSection: React.FC<ContactOfficesSectionProps> = ({
               <div className="pt-2">
                 <a
                   href={`${AGENCY_CONTACT.whatsappUrl}?text=${encodeURIComponent(
-                    'Assalam-o-Alaikum Al-Naman Travels, I would like information about flights, Umrah, or visa services.'
+                    'Assalam-o-Alaikum Al-Naman International Travels, I would like information about flights, Umrah, or visa services.'
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -239,7 +239,7 @@ export const ContactOfficesSection: React.FC<ContactOfficesSectionProps> = ({
                   <div className="text-sm text-emerald-950">
                     <p className="font-semibold">Inquiry Saved — Reference {submittedRef}</p>
                     <p className="mt-1">
-                      Your inquiry is now logged in Al-Naman Travels&apos; database. You can track replies in My Portal or forward it to WhatsApp now.
+                      Your inquiry is now logged in Al-Naman International Travels&apos; database. You can track replies in My Portal or forward it to WhatsApp now.
                     </p>
                   </div>
                 </div>
@@ -366,7 +366,7 @@ export const ContactOfficesSection: React.FC<ContactOfficesSectionProps> = ({
 
                   <a
                     href={`${AGENCY_CONTACT.whatsappUrl}?text=${encodeURIComponent(
-                      `Assalam-o-Alaikum Al-Naman Travels (${serviceType}): ${message.trim() || 'I need travel assistance.'}`
+                      `Assalam-o-Alaikum Al-Naman International Travels (${serviceType}): ${message.trim() || 'I need travel assistance.'}`
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"

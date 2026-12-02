@@ -104,6 +104,7 @@ async function renderTicketToPngBlob(params: {
   timingText: string;
   baggageText: string;
   pnrCode: string;
+  leg2PnrCode?: string;
   seatNumber: number;
   totalSeats: number;
   isHold: boolean;
@@ -247,6 +248,11 @@ async function renderTicketToPngBlob(params: {
     ctx.fillStyle = item.color;
     ctx.font = 'bold 22px monospace';
     ctx.fillText(item.value, x, y + 58);
+    if (idx === 0 && params.leg2PnrCode) {
+      ctx.fillStyle = '#92400e';
+      ctx.font = 'bold 12px monospace';
+      ctx.fillText(`CONN. PNR: ${params.leg2PnrCode}`, x, y + 76);
+    }
   });
 
   y += 110;
@@ -486,11 +492,17 @@ export const TicketPrintModal: React.FC<TicketPrintModalProps> = ({
   );
   const isIndirect = matchedFlight?.stopType === 'indirect';
   const viaLabel = matchedFlight?.viaCode || matchedFlight?.viaCity || 'Transit';
+  const isHold = booking.status === 'pending';
+  const effectivePnr =
+    booking.pnrCode || (!isHold ? matchedFlight?.pnrCode || '' : '');
+  const effectiveLeg2Pnr = isIndirect
+    ? booking.leg2PnrCode || (!isHold ? matchedFlight?.leg2PnrCode || '' : '')
+    : booking.leg2PnrCode || '';
   const leg1Summary = isIndirect && matchedFlight
-    ? `Flight 1 (${matchedFlight.flightNumber}): ${matchedFlight.originCode} -> ${viaLabel} (${matchedFlight.departureTime} - ${matchedFlight.arrivalTime})`
+    ? `Flight 1 (${matchedFlight.flightNumber}): ${matchedFlight.originCode} -> ${viaLabel} · ${matchedFlight.departureDate} (${matchedFlight.departureTime} - ${matchedFlight.arrivalTime})${effectivePnr ? ` · PNR: ${effectivePnr}` : ''}`
     : '';
   const leg2Summary = isIndirect && matchedFlight
-    ? `Flight 2 (${matchedFlight.leg2FlightNumber || 'Connecting'}): ${viaLabel} -> ${matchedFlight.destinationCode} (${matchedFlight.leg2DepartureTime || '—'} - ${matchedFlight.leg2ArrivalTime || '—'})`
+    ? `Flight 2 (${matchedFlight.leg2FlightNumber || 'Connecting'}): ${viaLabel} -> ${matchedFlight.destinationCode} · ${matchedFlight.leg2DepartureDate || matchedFlight.departureDate} (${matchedFlight.leg2DepartureTime || '—'} - ${matchedFlight.leg2ArrivalTime || '—'})${effectiveLeg2Pnr ? ` · PNR: ${effectiveLeg2Pnr}` : ''}`
     : '';
   const timingText = matchedFlight
     ? isIndirect
@@ -502,9 +514,8 @@ export const TicketPrintModal: React.FC<TicketPrintModalProps> = ({
   const tripLabel = `${
     matchedFlight?.tripType === 'return' ? 'Return Group Ticket' : 'One-Way Group Ticket'
   } · ${stopLabel}`;
-  const isHold = booking.status === 'pending';
   const statusLabel = isHold ? 'HOLD' : 'CONFIRMED';
-  const pnrDisplay = booking.pnrCode || (isHold ? 'ON HOLD' : 'CONFIRMED');
+  const pnrDisplay = effectivePnr || (isHold ? 'ON HOLD' : 'CONFIRMED');
   const passengerRowStatus = isHold ? 'ON HOLD (HL)' : 'CONFIRMED (HK)';
 
   const handlePassengerChange = (field: keyof PassengerRow, value: string) => {
@@ -581,6 +592,7 @@ export const TicketPrintModal: React.FC<TicketPrintModalProps> = ({
         timingText,
         baggageText,
         pnrCode: pnrDisplay,
+        leg2PnrCode: effectiveLeg2Pnr,
         seatNumber: activeSeatNumber,
         totalSeats: maxConfirmedSeats,
         isHold,
@@ -596,7 +608,7 @@ export const TicketPrintModal: React.FC<TicketPrintModalProps> = ({
       const safeName = (activePassenger.fullName.trim() || `Seat-${activeSeatNumber}`)
         .replace(/[^a-zA-Z0-9_-]+/g, '-')
         .slice(0, 32);
-      a.download = `Ticket-${booking.pnrCode || booking.flightNumber}-Seat${activeSeatNumber}-${safeName}.png`;
+      a.download = `Ticket-${effectivePnr || booking.flightNumber}-Seat${activeSeatNumber}-${safeName}.png`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -632,7 +644,7 @@ export const TicketPrintModal: React.FC<TicketPrintModalProps> = ({
   const whatsappSummary = encodeURIComponent(
     `*${fixedAgencyName} — Seat ${activeSeatNumber} Ticket*\n` +
       `Status: ${statusLabel}\n` +
-      `PNR: ${pnrDisplay}\n` +
+      `PNR: ${pnrDisplay}${effectiveLeg2Pnr ? ` · Connecting PNR: ${effectiveLeg2Pnr}` : ''}\n` +
       `Passenger: ${activePassenger.title} ${activePassenger.fullName || `Passenger ${activeSeatNumber}`}${
         activePassenger.passportNo
           ? ` (PP: ${activePassenger.passportNo.toUpperCase()})`
@@ -951,11 +963,16 @@ export const TicketPrintModal: React.FC<TicketPrintModalProps> = ({
                 </div>
                 <div
                   className={`font-mono-tabular font-bold text-sm mt-0.5 ${
-                    isHold && !booking.pnrCode ? 'text-amber-700' : 'text-blue-800'
+                    isHold && !effectivePnr ? 'text-amber-700' : 'text-blue-800'
                   }`}
                 >
                   {pnrDisplay}
                 </div>
+                {effectiveLeg2Pnr && (
+                  <div className="font-mono-tabular text-[11px] font-semibold text-amber-800 mt-0.5">
+                    Connecting PNR: {effectiveLeg2Pnr}
+                  </div>
+                )}
               </div>
               <div>
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">

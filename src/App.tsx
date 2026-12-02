@@ -82,7 +82,7 @@ export default function App() {
                 <p className="text-xs sm:text-sm font-medium text-blue-200 tracking-wide">
                   {activeAgent
                     ? `${activeAgent.agencyName} · ${activeAgent.address || activeAgent.city} · 24/7 B2B Partner Desk`
-                    : 'Al-Naman Travels · Haroonabad · 24/7 B2B & Family Travel Desk'}
+                    : 'Al-Naman International Travels · Haroonabad · 24/7 B2B & Family Travel Desk'}
                 </p>
               </div>
 
@@ -108,7 +108,7 @@ export default function App() {
 
                 <a
                   href={`${AGENCY_CONTACT.whatsappUrl}?text=${encodeURIComponent(
-                    'Assalam-o-Alaikum Al-Naman Travels, I would like to inquire about tickets, Umrah, or visa services.'
+                    'Assalam-o-Alaikum Al-Naman International Travels, I would like to inquire about tickets, Umrah, or visa services.'
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"

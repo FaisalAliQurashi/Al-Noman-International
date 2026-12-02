@@ -17,8 +17,11 @@ export interface GroupFlight {
   viaCity?: string;
   viaCode?: string;
   leg2FlightNumber?: string;
+  leg2DepartureDate?: string;
   leg2DepartureTime?: string;
   leg2ArrivalTime?: string;
+  pnrCode?: string;
+  leg2PnrCode?: string;
   departureDate: string;
   departureTime: string;
   arrivalTime: string;
@@ -71,7 +74,7 @@ export const POPULAR_AIRLINES: AirlineItem[] = [
 ];
 
 export const AGENCY_CONTACT = {
-  name: 'Al-Naman Travels',
+  name: 'Al-Naman International Travels',
   address: 'Near Nazrana Cinema, Old NADRA Office Wala Bazar, Haroonabad, 62100',
   phoneDisplay: '03082111004',
   phoneHref: '+923082111004',

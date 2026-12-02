@@ -75,7 +75,8 @@ service cloud.firestore {
           'sector', 'airline', 'airlineCode', 'flightNumber',
           'originCity', 'originCode', 'destinationCity', 'destinationCode',
           'tripType', 'stopType', 'viaCity', 'viaCode',
-          'leg2FlightNumber', 'leg2DepartureTime', 'leg2ArrivalTime',
+          'leg2FlightNumber', 'leg2DepartureDate', 'leg2DepartureTime', 'leg2ArrivalTime',
+          'pnrCode', 'leg2PnrCode',
           'departureDate', 'departureTime', 'arrivalTime',
           'baggage', 'seatsAvailable', 'farePkr', 'isActive',
           'createdAt', 'updatedAt'
@@ -93,8 +94,11 @@ service cloud.firestore {
         && (!('viaCity' in data) || (data.viaCity is string && data.viaCity.size() <= 50))
         && (!('viaCode' in data) || (data.viaCode is string && data.viaCode.size() <= 10))
         && (!('leg2FlightNumber' in data) || (data.leg2FlightNumber is string && data.leg2FlightNumber.size() <= 20))
+        && (!('leg2DepartureDate' in data) || (data.leg2DepartureDate is string && data.leg2DepartureDate.size() <= 40))
         && (!('leg2DepartureTime' in data) || (data.leg2DepartureTime is string && data.leg2DepartureTime.size() <= 20))
         && (!('leg2ArrivalTime' in data) || (data.leg2ArrivalTime is string && data.leg2ArrivalTime.size() <= 20))
+        && (!('pnrCode' in data) || (data.pnrCode is string && data.pnrCode.size() <= 30))
+        && (!('leg2PnrCode' in data) || (data.leg2PnrCode is string && data.leg2PnrCode.size() <= 30))
         && data.departureDate is string && data.departureDate.size() >= 4 && data.departureDate.size() <= 40
         && data.departureTime is string && data.departureTime.size() >= 4 && data.departureTime.size() <= 20
         && data.arrivalTime is string && data.arrivalTime.size() >= 4 && data.arrivalTime.size() <= 20
@@ -139,7 +143,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'userId', 'userEmail', 'customerName', 'phone',
           'flightId', 'flightNumber', 'route', 'departureDate',
-          'seatsRequested', 'farePkr', 'status', 'pnrCode',
+          'seatsRequested', 'farePkr', 'status', 'pnrCode', 'leg2PnrCode',
           'adminNote', 'passengerName', 'passportNumber',
           'agentAgencyName', 'agentPhone', 'ticketRemarks',
           'passengers', 'createdAt', 'updatedAt'
@@ -156,6 +160,7 @@ service cloud.firestore {
         && data.farePkr is number && data.farePkr >= 1000 && data.farePkr <= 5000000
         && data.status in ['pending', 'confirmed', 'pnr_issued', 'cancelled']
         && data.pnrCode is string && data.pnrCode.size() <= 30
+        && (!('leg2PnrCode' in data) || (data.leg2PnrCode is string && data.leg2PnrCode.size() <= 30))
         && data.adminNote is string && data.adminNote.size() <= 300
         && (!('passengerName' in data) || (data.passengerName is string && data.passengerName.size() <= 120))
         && (!('passportNumber' in data) || (data.passportNumber is string && data.passportNumber.size() <= 40))
@@ -240,7 +245,8 @@ service cloud.firestore {
           'sector', 'airline', 'airlineCode', 'flightNumber',
           'originCity', 'originCode', 'destinationCity', 'destinationCode',
           'tripType', 'stopType', 'viaCity', 'viaCode',
-          'leg2FlightNumber', 'leg2DepartureTime', 'leg2ArrivalTime',
+          'leg2FlightNumber', 'leg2DepartureDate', 'leg2DepartureTime', 'leg2ArrivalTime',
+          'pnrCode', 'leg2PnrCode',
           'departureDate', 'departureTime', 'arrivalTime',
           'baggage', 'seatsAvailable', 'farePkr', 'isActive', 'updatedAt'
         ]);
@@ -335,6 +341,7 @@ service cloud.firestore {
         && incoming().userId == request.auth.uid
         && incoming().status == 'pending'
         && incoming().pnrCode == ''
+        && (!('leg2PnrCode' in incoming()) || incoming().leg2PnrCode == '')
         && incoming().adminNote == ''
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
@@ -351,7 +358,7 @@ service cloud.firestore {
           (
             isAdmin() &&
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'status', 'pnrCode', 'adminNote', 'passengerName',
+              'status', 'pnrCode', 'leg2PnrCode', 'adminNote', 'passengerName',
               'passportNumber', 'agentAgencyName', 'agentPhone',
               'ticketRemarks', 'passengers', 'updatedAt'
             ])

@@ -144,7 +144,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
         )
         .join(', ');
 
-      const msg = `Assalam-o-Alaikum Al-Naman Travels, Seat Hold Request: ${seatsCount} seat(s) on ${selectedFlight.flightNumber} (${selectedFlight.originCode} to ${selectedFlight.destinationCode}) on ${selectedFlight.departureDate}. Agent/Contact: ${contactName.trim()} (${phone.trim()}). Passengers: ${paxWa}.`;
+      const msg = `Assalam-o-Alaikum Al-Naman International Travels, Seat Hold Request: ${seatsCount} seat(s) on ${selectedFlight.flightNumber} (${selectedFlight.originCode} to ${selectedFlight.destinationCode}) on ${selectedFlight.departureDate}. Agent/Contact: ${contactName.trim()} (${phone.trim()}). Passengers: ${paxWa}.`;
       setWhatsappMsg(msg);
       setConfirmationRef(
         `Seat hold & customer details saved (Status: ON HOLD). You can print the Hold ticket right away from My Portal → My Bookings.`
@@ -159,7 +159,7 @@ export const BookingModal: React.FC<BookingModalProps> = ({
     }
   };
 
-  const quickWhatsAppText = `Assalam-o-Alaikum Al-Naman Travels, I want to hold ${seatsCount} seat(s) on ${selectedFlight.flightNumber} (${selectedFlight.originCode} to ${selectedFlight.destinationCode}) departing ${selectedFlight.departureDate} (PKR ${selectedFlight.farePkr.toLocaleString()}).`;
+  const quickWhatsAppText = `Assalam-o-Alaikum Al-Naman International Travels, I want to hold ${seatsCount} seat(s) on ${selectedFlight.flightNumber} (${selectedFlight.originCode} to ${selectedFlight.destinationCode}) departing ${selectedFlight.departureDate} (PKR ${selectedFlight.farePkr.toLocaleString()}).`;
 
   return (
     <div
@@ -213,12 +213,14 @@ export const BookingModal: React.FC<BookingModalProps> = ({
                 <div>
                   Flight 1 ({selectedFlight.flightNumber}): {selectedFlight.originCode}→
                   {selectedFlight.viaCode || selectedFlight.viaCity || 'VIA'} ·{' '}
-                  {selectedFlight.departureTime}–{selectedFlight.arrivalTime}
+                  {selectedFlight.departureDate} · {selectedFlight.departureTime}–
+                  {selectedFlight.arrivalTime}
                 </div>
                 <div>
                   Flight 2 ({selectedFlight.leg2FlightNumber || 'Connecting'}):{' '}
                   {selectedFlight.viaCode || selectedFlight.viaCity || 'VIA'}→
                   {selectedFlight.destinationCode} ·{' '}
+                  {selectedFlight.leg2DepartureDate || selectedFlight.departureDate} ·{' '}
                   {selectedFlight.leg2DepartureTime || '—'}–
                   {selectedFlight.leg2ArrivalTime || '—'}
                 </div>
