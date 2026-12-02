@@ -180,6 +180,7 @@ interface FirebaseContextValue {
         | 'leg2ArrivalTime'
         | 'pnrCode'
         | 'leg2PnrCode'
+        | 'departureDate'
         | 'departureTime'
         | 'arrivalTime'
       >
@@ -783,6 +784,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
           | 'leg2ArrivalTime'
           | 'pnrCode'
           | 'leg2PnrCode'
+          | 'departureDate'
           | 'departureTime'
           | 'arrivalTime'
         >
@@ -838,6 +840,12 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
         }
         if (updates.leg2PnrCode !== undefined) {
           payload.leg2PnrCode = sanitizeText(updates.leg2PnrCode.toUpperCase(), 30);
+        }
+        if (updates.departureDate !== undefined) {
+          const cleanDate = sanitizeText(updates.departureDate, 40);
+          if (cleanDate.length >= 4) {
+            payload.departureDate = cleanDate;
+          }
         }
         if (updates.departureTime !== undefined) {
           const cleanDep = sanitizeText(updates.departureTime, 20);

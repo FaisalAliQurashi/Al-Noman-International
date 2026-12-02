@@ -234,6 +234,7 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
         leg2ArrivalTime: string;
         pnrCode: string;
         leg2PnrCode: string;
+        departureDate: string;
         departureTime: string;
         arrivalTime: string;
       }
@@ -1555,6 +1556,7 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                         leg2ArrivalTime: f.leg2ArrivalTime || '',
                         pnrCode: f.pnrCode || '',
                         leg2PnrCode: f.leg2PnrCode || '',
+                        departureDate: f.departureDate,
                         departureTime: f.departureTime,
                         arrivalTime: f.arrivalTime,
                       };
@@ -1659,6 +1661,26 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                                 </label>
                                 <label className="inline-flex items-center gap-1 text-slate-600">
                                   <span>
+                                    {fDraft.stopType === 'indirect' ? 'F1 Date:' : 'Date:'}
+                                  </span>
+                                  <input
+                                    type="text"
+                                    value={fDraft.departureDate}
+                                    onChange={(e) =>
+                                      setFlightDrafts((prev) => ({
+                                        ...prev,
+                                        [f.id]: {
+                                          ...fDraft,
+                                          departureDate: e.target.value,
+                                        },
+                                      }))
+                                    }
+                                    placeholder="20 Dec 2026"
+                                    className="w-28 px-2 py-1 border border-slate-300 rounded"
+                                  />
+                                </label>
+                                <label className="inline-flex items-center gap-1 text-slate-600">
+                                  <span>
                                     {fDraft.stopType === 'indirect' ? 'F1 Dep:' : 'Dep:'}
                                   </span>
                                   <input
@@ -1758,11 +1780,12 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                                   onClick={() => {
                                     setAuthError('');
                                     if (
+                                      fDraft.departureDate.trim().length < 4 ||
                                       fDraft.departureTime.trim().length < 4 ||
                                       fDraft.arrivalTime.trim().length < 4
                                     ) {
                                       setAuthError(
-                                        `Enter valid departure and arrival flight times (e.g. 09:00) for ${f.flightNumber}.`
+                                        `Enter valid departure date (e.g. 20 Dec 2026) and flight times (e.g. 09:00) for ${f.flightNumber}.`
                                       );
                                       return;
                                     }
@@ -1811,6 +1834,7 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                                         fDraft.stopType === 'indirect'
                                           ? fDraft.leg2PnrCode
                                           : '',
+                                      departureDate: fDraft.departureDate,
                                       departureTime: fDraft.departureTime,
                                       arrivalTime: fDraft.arrivalTime,
                                     })
