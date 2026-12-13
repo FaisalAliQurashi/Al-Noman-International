@@ -26,6 +26,7 @@ import {
   useFirebase,
 } from '../context/FirebaseContext';
 import { AirlineLogo } from './AirlineLogo';
+import { FlightLoader } from './FlightLoader';
 import { TicketPrintModal } from './TicketPrintModal';
 
 interface PortalDashboardModalProps {
@@ -107,14 +108,17 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
     isAdmin,
     flights,
     isFlightsSeeded,
+    loadingFlights,
     airlines,
     isAirlinesSeeded,
     umrahPackages,
     isUmrahSeeded,
     myBookings,
+    loadingMyBookings,
     myInquiries,
     myAgentProfile,
     allBookings,
+    loadingAllBookings,
     allInquiries,
     allAgents,
     signInWithGoogle,
@@ -135,6 +139,7 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
     updateBookingByAdmin,
     deleteBooking,
     updateInquiryByAdmin,
+    deleteInquiry,
     saveAgentProfile,
     updateAgentStatusByAdmin,
     deleteAgent,
@@ -606,7 +611,13 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
               {/* MY BOOKINGS */}
               {activeTab === 'my_bookings' && (
                 <div className="space-y-3">
-                  {myBookings.length === 0 ? (
+                  {loadingMyBookings ? (
+                    <FlightLoader
+                      compact
+                      title="Loading your held & booked seats..."
+                      subtitle="Fetching latest seat & PNR updates from database"
+                    />
+                  ) : myBookings.length === 0 ? (
                     <div className="p-8 text-center border border-slate-200 rounded-xl bg-slate-50 text-sm text-slate-600">
                       You have no seat hold bookings yet. Select any flight in Group Flights and click Hold Seat.
                     </div>
@@ -902,7 +913,13 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
               {/* ADMIN: ALL BOOKINGS */}
               {isAdmin && activeTab === 'admin_bookings' && (
                 <div className="space-y-4">
-                  {allBookings.length === 0 ? (
+                  {loadingAllBookings ? (
+                    <FlightLoader
+                      compact
+                      title="Loading all seat bookings..."
+                      subtitle="Syncing customer & agent seat requests from Firebase"
+                    />
+                  ) : allBookings.length === 0 ? (
                     <div className="p-8 text-center border border-slate-200 rounded-xl bg-slate-50 text-sm text-slate-600">
                       No seat hold requests submitted yet.
                     </div>
@@ -1146,20 +1163,51 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                                 }))
                               }
                               placeholder="Reply note visible to user"
-                              className="sm:col-span-7 px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+                              className={`${
+                                inq.status === 'resolved' ? 'sm:col-span-5' : 'sm:col-span-7'
+                              } px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white`}
                             />
 
-                            <button
-                              type="button"
-                              onClick={() => {
-                                void updateInquiryByAdmin(inq.id, draft).then(() =>
-                                  setActionNotice(`Updated inquiry from ${inq.customerName}.`)
-                                );
-                              }}
-                              className="sm:col-span-2 px-3 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
-                            >
-                              Save
-                            </button>
+                            {inq.status === 'resolved' ? (
+                              <div className="sm:col-span-4 flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    void updateInquiryByAdmin(inq.id, draft).then(() =>
+                                      setActionNotice(`Updated inquiry from ${inq.customerName}.`)
+                                    );
+                                  }}
+                                  className="flex-1 px-3 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
+                                >
+                                  Save
+                                </button>
+                                <button
+                                  type="button"
+                                  aria-label={`Delete resolved inquiry from ${inq.customerName}`}
+                                  onClick={() => {
+                                    void deleteInquiry(inq.id).then(() =>
+                                      setActionNotice(`Deleted resolved inquiry from ${inq.customerName}.`)
+                                    );
+                                  }}
+                                  className="inline-flex items-center justify-center gap-1 px-3 py-2 text-xs font-semibold text-red-700 bg-white border border-red-200 hover:bg-red-50 rounded-lg cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  Delete
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void updateInquiryByAdmin(inq.id, draft).then(() =>
+                                    setActionNotice(`Updated inquiry from ${inq.customerName}.`)
+                                  );
+                                }}
+                                className="sm:col-span-2 px-3 py-2 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg cursor-pointer"
+                              >
+                                Save
+                              </button>
+                            )}
                           </div>
                         </div>
                       );
@@ -1176,7 +1224,7 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                       Add new group tickets, update PKR fares or seats left, or hide sold-out sectors.
                     </p>
                     <div className="flex items-center gap-2">
-                      {!isFlightsSeeded && (
+                      {!loadingFlights && !isFlightsSeeded && (
                         <button
                           type="button"
                           onClick={() => void seedStarterFlights()}
@@ -1542,6 +1590,13 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                     </form>
                   )}
 
+                  {loadingFlights ? (
+                    <FlightLoader
+                      compact
+                      title="Loading group flight inventory..."
+                      subtitle="Fetching live flights & seats from Firebase"
+                    />
+                  ) : (
                   <div className="divide-y divide-slate-200 border border-slate-200 rounded-xl overflow-hidden">
                     {flights.map((f) => {
                       const fDraft = flightDrafts[f.id] || {
@@ -1984,6 +2039,7 @@ export const PortalDashboardModal: React.FC<PortalDashboardModalProps> = ({
                       );
                     })}
                   </div>
+                  )}
                 </div>
               )}
 

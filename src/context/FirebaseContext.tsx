@@ -154,9 +154,11 @@ interface FirebaseContextValue {
   isUmrahSeeded: boolean;
   loadingUmrah: boolean;
   myBookings: SeatBookingRecord[];
+  loadingMyBookings: boolean;
   myInquiries: TravelInquiryRecord[];
   myAgentProfile: AgentProfileRecord | null;
   allBookings: SeatBookingRecord[];
+  loadingAllBookings: boolean;
   allInquiries: TravelInquiryRecord[];
   allAgents: AgentProfileRecord[];
   signInWithGoogle: () => Promise<User | null>;
@@ -245,6 +247,7 @@ interface FirebaseContextValue {
     inquiryId: string,
     updates: { status: InquiryStatus; adminNote: string }
   ) => Promise<void>;
+  deleteInquiry: (inquiryId: string) => Promise<void>;
   saveAgentProfile: (params: {
     agencyName: string;
     ownerName: string;
@@ -282,10 +285,12 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
   const [loadingUmrah, setLoadingUmrah] = useState(true);
 
   const [myBookings, setMyBookings] = useState<SeatBookingRecord[]>([]);
+  const [loadingMyBookings, setLoadingMyBookings] = useState(false);
   const [myInquiries, setMyInquiries] = useState<TravelInquiryRecord[]>([]);
   const [myAgentProfile, setMyAgentProfile] = useState<AgentProfileRecord | null>(null);
 
   const [allBookings, setAllBookings] = useState<SeatBookingRecord[]>([]);
+  const [loadingAllBookings, setLoadingAllBookings] = useState(false);
   const [allInquiries, setAllInquiries] = useState<TravelInquiryRecord[]>([]);
   const [allAgents, setAllAgents] = useState<AgentProfileRecord[]>([]);
 
@@ -431,9 +436,11 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
       setMyBookings([]);
       setMyInquiries([]);
       setMyAgentProfile(null);
+      setLoadingMyBookings(false);
       return;
     }
 
+    setLoadingMyBookings(true);
     const bookingsQuery = query(
       collection(db, 'bookings'),
       where('userId', '==', user.uid)
@@ -469,8 +476,10 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
             };
           })
         );
+        setLoadingMyBookings(false);
       },
       (error) => {
+        setLoadingMyBookings(false);
         handleFirestoreError(error, OperationType.LIST, 'bookings');
       }
     );
@@ -542,9 +551,11 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
       setAllBookings([]);
       setAllInquiries([]);
       setAllAgents([]);
+      setLoadingAllBookings(false);
       return;
     }
 
+    setLoadingAllBookings(true);
     const unsubAllBookings = onSnapshot(
       collection(db, 'bookings'),
       (snap) => {
@@ -576,8 +587,12 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
             };
           })
         );
+        setLoadingAllBookings(false);
       },
-      (error) => handleFirestoreError(error, OperationType.LIST, 'bookings')
+      (error) => {
+        setLoadingAllBookings(false);
+        handleFirestoreError(error, OperationType.LIST, 'bookings');
+      }
     );
 
     const unsubAllInquiries = onSnapshot(
@@ -1295,6 +1310,14 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
     []
   );
 
+  const deleteInquiry = useCallback(async (inquiryId: string) => {
+    try {
+      await deleteDoc(doc(db, 'inquiries', inquiryId));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `inquiries/${inquiryId}`);
+    }
+  }, []);
+
   const saveAgentProfile = useCallback(
     async ({
       agencyName,
@@ -1390,7 +1413,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
         user,
         authReady,
         isAdmin,
-        flights: displayedFlights.filter((f) => f.isActive || isAdmin),
+        flights: loadingFlights ? [] : displayedFlights.filter((f) => f.isActive || isAdmin),
         isFlightsSeeded,
         loadingFlights,
         airlines: displayedAirlines.filter((a) => a.isActive || isAdmin),
@@ -1400,9 +1423,11 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
         isUmrahSeeded,
         loadingUmrah,
         myBookings,
+        loadingMyBookings,
         myInquiries,
         myAgentProfile,
         allBookings,
+        loadingAllBookings,
         allInquiries,
         allAgents,
         signInWithGoogle,
@@ -1426,6 +1451,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({
         deleteBooking,
         createInquiry,
         updateInquiryByAdmin,
+        deleteInquiry,
         saveAgentProfile,
         updateAgentStatusByAdmin,
         deleteAgent,

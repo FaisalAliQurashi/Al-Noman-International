@@ -3,6 +3,7 @@ import { ArrowRight, RotateCcw, Search } from 'lucide-react';
 import { FlightStopType, SectorCategory, TripType } from '../data/travelData';
 import { FirestoreFlight, useFirebase } from '../context/FirebaseContext';
 import { AirlineLogo } from './AirlineLogo';
+import { FlightLoader } from './FlightLoader';
 
 interface GroupFlightFinderProps {
   onHoldFlight: (flight: FirestoreFlight) => void;
@@ -199,7 +200,9 @@ export const GroupFlightFinder: React.FC<GroupFlightFinderProps> = ({
         </div>
 
         {/* Flights Table / List */}
-        {filteredFlights.length === 0 ? (
+        {loadingFlights ? (
+          <FlightLoader />
+        ) : filteredFlights.length === 0 ? (
           <div className="border border-slate-200 rounded-xl p-10 text-center bg-slate-50">
             <p className="font-display text-lg font-semibold text-slate-900">
               No group flights match your current filters
